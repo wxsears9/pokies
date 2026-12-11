@@ -1,7 +1,10 @@
 // One machine on screen: reels, spinning, wins, bet and the controls.
 import { getMachine, playSpin, resolveChoice, allFeatures, TUNING } from './engine/engine.js';
 import { cryptoRng } from './engine/rng.js';
-import { store, fmt, BETS } from './store.js';
+import { store, fmt } from './store.js';
+import { betOptions, normalise, fit, fits, totalCents, credits, DENOMS, CPL, denomLabel } from './bet.js';
+import { buildSprite } from './art.js';
+import { openSettings } from './settings.js';
 import { sfx, unlock } from './audio.js';
 import { symHTML, cellHTML, symText, JP_LABEL } from './sym.js';
 import { presentFeature, chooseOption } from './features.js';
@@ -16,7 +19,8 @@ export class MachineView {
     this.id = id;
     this.app = app;
     this.m = getMachine(id);
-    this.ms = store.machine(id);
+    this.ms = normalise(this.m.def, store.machine(id));
+    this.opts = betOptions(this.m.def);
     this.rng = cryptoRng();
     this.speed = 1;
     this.busy = false;
@@ -27,10 +31,20 @@ export class MachineView {
     this.onResize = () => this.layout();
   }
 
-  get bet() { return BETS[this.ms.bet]; }
-  get betCents() { return Math.round(this.bet * 100); }
+  get betCents() { return totalCents(this.m.def, this.ms); }
+  get credits() { return credits(this.m.def, this.ms); }
+  // value of 1 paytable credit, in units of the total bet (line games: 1/lines played)
+  get unit() { const d = this.m.def; return d.pay.type === 'ways' ? this.m.unit : this.m.tune.pay / (this.ms.lines || d.pay.lines); }
+  get betLabel() {
+    const d = this.m.def, o = this.opts, c = this.ms.cpl;
+    if (o.lines) return `${this.ms.lines} line${this.ms.lines > 1 ? 's' : ''} × ${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}`;
+    if (o.ways) return `${this.credits} credits × ${denomLabel(this.ms.denom)}`;
+    return `${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}${d.pay.lines > 1 ? ` on ${d.pay.lines} lines` : ''}`;
+  }
+  // speed from the settings slider (0.25× to 4×), times the temporary boost from tapping the reels
+  get pace() { return store.settings.speed || 1; }
   money(u) { return Math.round(u * this.betCents); }
-  wait(ms) { return new Promise((r) => setTimeout(r, ms / this.speed)); }
+  wait(ms) { return new Promise((r) => setTimeout(r, ms / (this.speed * this.pace))); }
 
   jpUnits() {
     const out = {};
@@ -47,7 +61,8 @@ export class MachineView {
         <header class="mtop">
           <button class="back" aria-label="Back to lobby">‹</button>
           <div class="mtitle"><span class="micon">${d.icon}</span><span>${d.name}</span></div>
-          <div class="credit"><small>BALANCE</small><b class="bal"></b></div>
+          <div class="credit"><small>BALANCE</small><b class="bal"></b><small class="crd"></small></div>
+          <button class="gear" aria-label="Settings">⚙︎</button>
         </header>
         ${jps.length ? `<div class="jpbar n${jps.length}">${jps.map((k) => `<div class="jp jp-${k}"><small>${JP_LABEL[k]}</small><b data-jp="${k}"></b></div>`).join('')}</div>` : ''}
         <div class="stage">
@@ -59,18 +74,18 @@ export class MachineView {
           <div class="counter" hidden></div>
         </div>
         <div class="msgbar"><span class="msg"></span></div>
+        ${this.deckHTML()}
         <div class="ctrls">
           <button class="ibtn info" aria-label="Paytable and rules">i</button>
           <div class="betbox">
-            <button class="bminus" aria-label="Lower bet">−</button>
-            <div class="betv"><small>BET</small><b class="betamt"></b></div>
-            <button class="bplus" aria-label="Raise bet">+</button>
+            <button class="denom" aria-label="Change denomination"><small>DENOM</small><b class="denv"></b></button>
+            <div class="betv"><small>BET</small><b class="betamt"></b><small class="betcr"></small></div>
           </div>
           <div class="winbox"><small>WIN</small><b class="winamt">$0.00</b><button class="gamble" hidden>GAMBLE</button></div>
           <button class="spin" aria-label="Spin"><span>SPIN</span></button>
         </div>
       </div>`;
-    this.el = root.firstElementChild;
+    this.el = root.querySelector('.mach');
     const q = (s) => this.el.querySelector(s);
     this.stage = q('.stage');
     this.reelsEl = q('.reels');
@@ -91,13 +106,16 @@ export class MachineView {
       else this.say('Finish this spin first');
     };
     q('.info').onclick = () => { if (!this.busy) openInfo(this); };
-    q('.bminus').onclick = () => this.changeBet(-1);
-    q('.bplus').onclick = () => this.changeBet(1);
+    q('.gear').onclick = () => { if (!this.busy) openSettings(this); };
+    q('.denom').onclick = () => this.denomPicker();
+    for (const b of this.el.querySelectorAll('[data-lines]')) b.onclick = () => this.setBet({ lines: +b.dataset.lines });
+    for (const b of this.el.querySelectorAll('[data-cpl]')) b.onclick = () => this.setBet({ cpl: +b.dataset.cpl });
+    root.insertAdjacentHTML('afterbegin', buildSprite(m));
     this.spinBtn.onclick = () => this.spin();
     this.stage.addEventListener('pointerdown', () => { if (this.busy) { this.speed = 4; this.slam(); } });
 
     // starting screen: an ordinary random spin, with no wins counted
-    const first = playSpin(m, { rng: this.rng, jp: this.jpUnits() });
+    const first = playSpin(m, { rng: this.rng, jp: this.jpUnits(), lines: this.ms.lines });
     this.cur = { grid: first.grid, vals: first.vals };
     this.layout();
     this.renderGrid(first.grid, first.vals);
@@ -144,34 +162,100 @@ export class MachineView {
       e.preventDefault();
       const waiting = this.el.querySelector('[data-key-action]');
       if (waiting) waiting.click(); else this.spin();
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === '+' || e.key === '=') this.changeBet(1);
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === '-') this.changeBet(-1);
+    } else if (e.key === 'ArrowUp' || e.key === '+' || e.key === '=') this.stepBet('cpl', 1);
+    else if (e.key === 'ArrowDown' || e.key === '-') this.stepBet('cpl', -1);
+    else if (e.key === 'ArrowRight') this.stepBet('lines', 1);
+    else if (e.key === 'ArrowLeft') this.stepBet('lines', -1);
+    else if ((e.key === 'd' || e.key === 'D') && !this.busy) this.stepBet('denom', 1, true);
+    else if (e.key === ',' && !this.busy) openSettings(this);
     else if (e.key === 'Escape' && !this.busy) location.hash = '#/';
     else if (e.key === 'i' && !this.busy) openInfo(this);
   }
 
   // ───────── display ─────────
   say(text) { this.msgEl.textContent = text; }
-  updateBalance(cents = store.balance) { this.el.querySelector('.bal').textContent = fmt(cents); }
+  updateBalance(cents = store.balance) {
+    this.el.querySelector('.bal').textContent = fmt(cents);
+    this.el.querySelector('.crd').textContent = `${Math.floor(cents / this.ms.denom).toLocaleString('en-AU')} credits`;
+  }
   setWin(c) { this.winShown = c; this.winEl.textContent = fmt(c); }
   updateBet() {
-    this.el.querySelector('.betamt').textContent = fmt(this.betCents);
+    const q = (s) => this.el.querySelector(s);
+    q('.betamt').textContent = fmt(this.betCents);
+    q('.betcr').textContent = `${this.credits} credit${this.credits > 1 ? 's' : ''}`;
+    q('.denv').textContent = denomLabel(this.ms.denom);
+    for (const b of this.el.querySelectorAll('[data-lines]')) {
+      const n = +b.dataset.lines;
+      b.classList.toggle('on', n === this.ms.lines);
+      b.disabled = !fits(this.m.def, this.ms, { lines: n, cpl: 1 });
+    }
+    for (const b of this.el.querySelectorAll('[data-cpl]')) {
+      const c = +b.dataset.cpl;
+      b.classList.toggle('on', c === this.ms.cpl);
+      b.disabled = !fits(this.m.def, this.ms, { cpl: c, lines: this.opts.lines ? this.opts.lines[0] : this.ms.lines });
+    }
+    this.updateBalance();
     this.updateJackpots();
     if (!this.busy && this.cur) this.renderGrid(this.cur.grid, this.cur.vals, this.cur.wm, this.cur.spinMult);
   }
   updateJackpots(units = this.jpUnits()) {
     for (const el of this.el.querySelectorAll('[data-jp]')) el.textContent = fmt(this.money(units[el.dataset.jp]));
   }
-  changeBet(dir) {
+  // The bet deck: lines buttons (line games), bet buttons (credits per line, or a multiplier on ways games)
+  deckHTML() {
+    const o = this.opts;
+    const lines = o.lines ? `<div class="drow drow-l"><span class="dlabel">PLAY</span>${o.lines.map((n) => `<button data-lines="${n}"><b>${n}</b><small>${n > 1 ? 'LINES' : 'LINE'}</small></button>`).join('')}</div>` : '';
+    const lab = o.lines ? 'BET / LINE' : o.ways ? 'BET' : 'CREDITS';
+    const bets = `<div class="drow drow-c"><span class="dlabel">${lab}</span>${o.cpl.map((c) => `<button data-cpl="${c}"><b>${o.ways ? '×' + c : c}</b><small>${o.ways ? `${o.base * c} CR` : c > 1 ? 'CREDITS' : 'CREDIT'}</small></button>`).join('')}</div>`;
+    return `<div class="deck${o.lines ? ' two' : ''}">${lines}${bets}</div>`;
+  }
+  setBet(change, keep) {
     if (this.busy) return;
     this.offerGamble(0);
-    const i = Math.max(0, Math.min(BETS.length - 1, this.ms.bet + dir));
-    if (i === this.ms.bet) return;
-    this.ms.bet = i;
+    const d = this.m.def;
+    Object.assign(this.ms, change);
+    fit(d, this.ms, keep || (change.lines ? 'lines' : change.cpl ? 'cpl' : null));
     sfx.click();
     store.save();
     this.updateBet();
+    if (change.lines) this.drawActiveLines();
+    this.say(`Bet ${fmt(this.betCents)}: ${this.betLabel}`);
   }
+  stepBet(what, dir, wrap) {
+    if (this.busy) return;
+    const list = what === 'denom' ? DENOMS : what === 'cpl' ? CPL : this.opts.lines;
+    if (!list) return;
+    let i = list.indexOf(this.ms[what]) + dir;
+    if (wrap) i = (i + list.length) % list.length;
+    if (i < 0 || i >= list.length) return;
+    const change = { [what]: list[i] };
+    if (what !== 'denom' && !fits(this.m.def, this.ms, change)) return;
+    this.setBet(change, what);
+  }
+  denomPicker() {
+    if (this.busy) return;
+    const old = this.el.querySelector('.denoms');
+    if (old) { old.remove(); return; }
+    const pop = document.createElement('div');
+    pop.className = 'denoms';
+    pop.innerHTML = `<small>DENOMINATION · 1 credit =</small><div>${DENOMS.map((c) => `<button data-d="${c}" class="${c === this.ms.denom ? 'on' : ''}">${denomLabel(c)}</button>`).join('')}</div>`;
+    this.el.appendChild(pop);
+    pop.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-d]');
+      if (b) this.setBet({ denom: +b.dataset.d }, 'denom');
+      pop.remove();
+    });
+    setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!pop.contains(e.target) && !e.target.closest('.denom')) pop.remove(); document.removeEventListener('pointerdown', off); }), 0);
+  }
+  // Briefly show which lines are being played after changing them, like the line numbers on a real machine.
+  drawActiveLines() {
+    if (!this.opts.lines || this.busy || !this.cell) return;
+    clearTimeout(this.lineFlash);
+    this.svg.innerHTML = '';
+    for (let i = 0; i < this.ms.lines; i++) this.drawLine(i, true);
+    this.lineFlash = setTimeout(() => { if (!this.busy) this.svg.innerHTML = ''; }, 900);
+  }
+  applyLook() { document.documentElement.dataset.look = store.settings.look; requestAnimationFrame(() => this.layout()); }
 
   cellOpts(r, c, id, vals, wm, spinMult) {
     return { v: vals?.[r]?.[c], bet: this.betCents, wm: wm?.[r]?.[c] || (id === this.m.wild ? spinMult : 0) };
@@ -193,7 +277,7 @@ export class MachineView {
     for (const el of this.reelsEl.querySelectorAll('.cell.win, .cell.trig')) el.classList.remove('win', 'trig');
     this.svg.innerHTML = '';
   }
-  drawLine(li) {
+  drawLine(li, faint) {
     const line = this.m.lines?.[li];
     if (!line || this.m.def.pay.type === 'ways') return;
     const s = this.cell;
@@ -201,7 +285,7 @@ export class MachineView {
     pts.unshift(`2,${(line[0] + 0.5) * s}`);
     pts.push(`${line.length * s - 2},${(line[line.length - 1] + 0.5) * s}`);
     const col = LINE_COLORS[li % LINE_COLORS.length];
-    this.svg.insertAdjacentHTML('beforeend', `<polyline points="${pts.join(' ')}" stroke="${col}" />`);
+    this.svg.insertAdjacentHTML('beforeend', `<polyline points="${pts.join(' ')}" stroke="${col}"${faint ? ' class="faint"' : ''} />`);
   }
 
   // ───────── reels ─────────
@@ -230,7 +314,7 @@ export class MachineView {
     const m = this.m, rows = m.rows, s = this.cell;
     if (this.dead) { this.cur = { grid: res.grid, vals: res.vals, wm: res.wm, spinMult: res.spinMult }; return Promise.resolve(); }
     const antic = fast ? Array(m.reels).fill(false) : this.anticipation(res.grid);
-    const base = fast ? 380 : 620, step = fast ? 120 : 190, extraMs = 950;
+    const p = this.pace, base = (fast ? 380 : 620) / p, step = (fast ? 120 : 190) / p, extraMs = 950 / Math.sqrt(p);
     let extra = 0, anticSound = false;
     const proms = [];
     this.anims = [];
@@ -308,7 +392,7 @@ export class MachineView {
     const x = cents / this.betCents;
     let dur = Math.min(2600, 250 + 450 * Math.log2(1 + x));
     if (maxMs) dur = Math.min(dur, maxMs);
-    dur /= this.speed;
+    dur /= this.speed * this.pace;
     return new Promise((done) => {
       const t0 = performance.now();
       let lastTick = 0;
@@ -351,7 +435,7 @@ export class MachineView {
       let closed = false;
       const close = () => { if (closed) return; closed = true; b.classList.add('out'); setTimeout(() => b.remove(), 250); done(); };
       b.addEventListener('pointerdown', (e) => { e.stopPropagation(); close(); });
-      setTimeout(close, ms / Math.min(this.speed, 2));
+      setTimeout(close, ms / (Math.min(this.speed, 2) * this.pace));
     });
   }
   setCounter(label, n, max = 3, reset = false) {
@@ -373,7 +457,7 @@ export class MachineView {
     this.el.appendChild(o);
     sfx.big();
     const amt = o.querySelector('b');
-    const dur = Math.min(5000, 1500 + x * 25);
+    const dur = Math.min(5000, 1500 + x * 25) / this.pace;
     await new Promise((done) => {
       const t0 = performance.now();
       let skip = false, last = 0;
@@ -387,7 +471,7 @@ export class MachineView {
       requestAnimationFrame(frame);
     });
     sfx.win(5);
-    await new Promise((r) => { const t = setTimeout(r, 1600); o.addEventListener('pointerdown', () => { clearTimeout(t); r(); }); });
+    await new Promise((r) => { const t = setTimeout(r, 1600 / this.pace); o.addEventListener('pointerdown', () => { clearTimeout(t); r(); }); });
     o.classList.add('out');
     setTimeout(() => o.remove(), 300);
   }
@@ -422,7 +506,7 @@ export class MachineView {
     this.say('Good luck!');
     sfx.spin();
 
-    const ctx = { rng: this.rng, jp: this.jpUnits() };
+    const ctx = { rng: this.rng, jp: this.jpUnits(), lines: this.ms.lines };
     let res = playSpin(this.m, ctx);
     // Testing aid on this computer's preview only: ?force=holdspin keeps spinning until that feature comes up.
     const want = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('force');

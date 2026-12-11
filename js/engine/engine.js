@@ -179,9 +179,13 @@ function wildFactor(m, w) {
   return m.wildMult.mode === 'each' ? m.wildMult.v ** w : m.wildMult.v;
 }
 
-function evalLines(m, grid, res, mult) {
-  const W = m.wild, S = m.sym;
-  for (let li = 0; li < m.lines.length; li++) {
+// Playing fewer lines (as on real machines): only the first L lines pay, and each line is worth 1/L of the bet,
+// so every line keeps the same value per credit and the return per line doesn't change.
+const activeLines = (m, ctx) => Math.min(m.lines.length, Math.max(1, ctx?.lines || m.lines.length));
+
+function evalLines(m, grid, res, mult, L) {
+  const W = m.wild, S = m.sym, unit = m.tune.pay / L;
+  for (let li = 0; li < L; li++) {
     const line = m.lines[li];
     const syms = line.map((row, r) => grid[r][row]);
     let best = null;
@@ -199,7 +203,7 @@ function evalLines(m, grid, res, mult) {
       }
     }
     if (best) {
-      const amt = best.credits * best.wm * m.unit * mult;
+      const amt = best.credits * best.wm * unit * mult;
       res.wins.push({ kind: 'line', line: li, sym: best.sym, count: best.count, wm: best.wm, cells: line.slice(0, best.count).map((row, r) => [r, row]), amt });
       res.win += amt;
     }
@@ -231,9 +235,9 @@ function evalWays(m, grid, res, mult, wm, spinM) {
   }
 }
 
-function evalClassic(m, grid, res) {
-  const W = m.wild;
-  for (let li = 0; li < m.lines.length; li++) {
+function evalClassic(m, grid, res, L) {
+  const W = m.wild, unit = m.tune.pay / L;
+  for (let li = 0; li < L; li++) {
     const line = m.lines[li];
     const syms = line.map((row, r) => grid[r][row]);
     let best = null;
@@ -259,7 +263,7 @@ function evalClassic(m, grid, res) {
       if (pay > (best?.pay || 0)) best = { rule, pay, idx };
     }
     if (best) {
-      const amt = best.pay * m.unit;
+      const amt = best.pay * unit;
       const r = best.rule;
       res.wins.push({ kind: 'line', line: li, rule: r, cells: best.idx.map((i) => [i, line[i]]), amt, sym: r.all ? r.all[0] : r.of[0], count: r.all ? 3 : r.count });
       res.win += amt;
@@ -300,9 +304,9 @@ function spinOnce(m, ctx, st) {
   let spinM = null;
   if (free && st.opt) { spinM = st.opt.mults[rng.int(st.opt.mults.length)]; res.spinMult = spinM; }
 
-  if (m.def.pay.type === 'lines') evalLines(m, grid, res, mult);
+  if (m.def.pay.type === 'lines') evalLines(m, grid, res, mult, activeLines(m, ctx));
   else if (m.def.pay.type === 'ways') evalWays(m, grid, res, mult, res.wm, spinM);
-  else evalClassic(m, grid, res);
+  else evalClassic(m, grid, res, activeLines(m, ctx));
 
   if (m.scatterPays) {
     const cells = cellsOf(m, grid, m.def.scatter.sym);

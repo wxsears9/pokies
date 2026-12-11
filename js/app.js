@@ -1,6 +1,8 @@
 // Lobby, stats and page switching.
 import { MACHINES, FAMILIES, getMachine } from './engine/engine.js';
-import { store, fmt, fmtShort, BETS, START_BALANCE, TOP_UP } from './store.js';
+import { store, fmt, fmtShort, START_BALANCE, TOP_UP } from './store.js';
+import { normalise, totalCents } from './bet.js';
+import { openSettings, applyLook } from './settings.js';
 import { sfx, unlock, setMuted } from './audio.js';
 import { MachineView } from './machine.js';
 import { VOL } from './info.js';
@@ -9,13 +11,14 @@ const root = document.getElementById('app');
 let view = null;
 
 setMuted(store.muted);
+applyLook();
 document.addEventListener('pointerdown', unlock, { capture: true });
 
 function grandUnits(def) {
   const ms = store.machine(def.id);
   const k = def.jackpots.grand ? 'grand' : null;
   if (!k) return null;
-  return (ms.jp[k] ?? def.jackpots[k].seed) * BETS[ms.bet] * 100;
+  return (ms.jp[k] ?? def.jackpots[k].seed) * totalCents(def, normalise(def, ms));
 }
 
 function topBar() {
@@ -26,11 +29,13 @@ function topBar() {
       <button class="topup" title="Add free credit">+ ${fmtShort(TOP_UP)}</button>
       <a class="nbtn" href="#/stats" title="Stats">📊</a>
       <button class="nbtn mute" title="Sound">${store.muted ? '🔇' : '🔊'}</button>
+      <button class="nbtn lgear" title="Settings">⚙︎</button>
     </nav>
   </header>`;
 }
 function wireTop() {
   root.querySelector('.topup').onclick = () => { store.topUp(); sfx.coin(); render(); };
+  root.querySelector('.lgear').onclick = () => openSettings(null);
   root.querySelector('.mute').onclick = (e) => { store.muted = !store.muted; setMuted(store.muted); e.currentTarget.textContent = store.muted ? '🔇' : '🔊'; };
 }
 
@@ -38,9 +43,10 @@ function lobby() {
   const card = (d) => {
     const t = d.theme, g = grandUnits(d);
     return `<a class="mcard" href="#/m/${d.id}" style="--bg1:${t.bg1};--bg2:${t.bg2};--accent:${t.accent};--accent2:${t.accent2};--frame:${t.frame}">
-      <div class="mc-top"><span class="mc-icon">${d.icon}</span><span class="mc-rtp" title="Return to player">${(d.rtp * 100).toFixed(1)}%</span></div>
+      <div class="mc-top"><span class="mc-icon"><i>${d.icon}</i></span><span class="mc-rtp" title="Return to player">${(d.rtp * 100).toFixed(1)}%</span></div>
       <h3>${d.name}</h3>
       <p>${d.tagline}</p>
+      <div class="mc-play">${d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : `${d.pay.lines} line${d.pay.lines > 1 ? 's' : ''}`} · 1c to $2</div>
       <div class="mc-foot"><span class="vol" title="Volatility: ${VOL[d.vol]}">${'<i class="on"></i>'.repeat(d.vol)}${'<i></i>'.repeat(5 - d.vol)}</span>${g != null ? `<span class="mc-jp">GRAND ${fmtShort(Math.round(g))}</span>` : ''}</div>
     </a>`;
   };

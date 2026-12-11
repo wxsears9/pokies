@@ -34,7 +34,8 @@ function featureText(m, f) {
 export function openInfo(v) {
   const m = v.m, d = m.def, bet = v.betCents, t = TUNING[d.id] || {};
   const money = (u) => fmt(Math.round(u * bet));
-  const way = d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : `${d.pay.lines} line${d.pay.lines > 1 ? 's' : ''}`;
+  const L = v.ms.lines || d.pay.lines;
+  const way = d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : d.pay.lines > 1 ? `${L} of ${d.pay.lines} lines` : '1 line';
   const feats = d.features;
   const freq = (type) => (t.freq?.[type] ? ` <i class="freq">About 1 in ${t.freq[type]} spins.</i>` : '');
 
@@ -44,17 +45,17 @@ export function openInfo(v) {
       if (r.all) return r.all.length > 1 ? `<span class="pt-any">ANY 3</span>${r.all.map((id) => icon(m, id)).join('')}` : icon(m, r.all[0]).repeat(3);
       return `${r.left ? '' : 'Any '}${r.count}× ${icon(m, r.of[0])}${r.left ? ' from the left' : ''}`;
     };
-    pays = `<table class="pt">${d.rules.map((r) => `<tr><td>${ruleLabel(r)}</td><td>${money(r.pay * m.unit)}</td></tr>`).join('')}</table>`;
+    pays = `<table class="pt">${d.rules.map((r) => `<tr><td>${ruleLabel(r)}</td><td>${money(r.pay * v.unit)}</td></tr>`).join('')}</table>`;
     if (d.wildMult) pays += `<div class="note wnote">${icon(m, d.wild)}<span>is wild for every symbol and multiplies the win ×${d.wildMult.v} (two wilds ×${d.wildMult.v ** 2}).</span></div>`;
     if (d.pay.lines > 1) pays += '<p class="note">5 lines: the three rows and both diagonals.</p>';
   } else {
     const per = d.pay.type === 'ways' ? 'per way' : 'per line';
     const rows = m.ids.filter((id) => m.sym[id].pays).map((id) => {
       const p = m.sym[id].pays;
-      const cells = Object.keys(p).sort((a, b) => b - a).map((k) => `<span><small>${k}×</small> ${money(p[k] * m.unit)}</span>`).join('');
+      const cells = Object.keys(p).sort((a, b) => b - a).map((k) => `<span><small>${k}×</small> ${money(p[k] * v.unit)}</span>`).join('');
       return `<div class="pt-row">${icon(m, id)}<div class="pt-p">${cells}</div></div>`;
     }).join('');
-    pays = `<p class="note">Wins pay left to right on adjacent reels, ${per}, at your bet of ${fmt(bet)}.${d.pay.type === 'ways' ? ' Ways multiply: two matching symbols on a reel double the win.' : ' Only the highest win on each line pays.'}</p><div class="pt-grid">${rows}</div>`;
+    pays = `<p class="note">Wins pay left to right on adjacent reels, ${per}, at your bet of ${fmt(bet)} (${v.betLabel}).${d.pay.type === 'ways' ? ' Ways multiply: two matching symbols on a reel double the win.' : ' Only the highest win on each line pays.'}</p><div class="pt-grid">${rows}</div>`;
     if (d.wild) pays += `<div class="note wnote">${icon(m, d.wild)}<span>substitutes for all paying symbols${d.wildMult?.mode === 'once' ? ' and <b>doubles</b> any win it is part of' : ''}${m.strips.base[0].includes(d.wild) ? '' : ' and lands on reels 2–' + (m.strips.base[4]?.includes(d.wild) ? 5 : 4)}.</span></div>`;
   }
   if (d.scatter) {
@@ -73,7 +74,7 @@ export function openInfo(v) {
     <div class="facts">
       <div><small>Return to player</small><b>${(d.rtp * 100).toFixed(1)}%</b></div>
       <div><small>Volatility</small><b>${VOL[d.vol]}</b></div>
-      <div><small>Wins on</small><b>${t.hit ? `${Math.round(t.hit * 100)}%` : '—'}</b><small>of spins</small></div>
+      <div><small>Wins on</small><b>${t.hit ? `${Math.round(t.hit * 100)}%` : '—'}</b><small>of spins${d.pay.lines > 1 ? ', all lines' : ''}</small></div>
       <div><small>Plays</small><b>${way}</b></div>
     </div>
     ${feats.length ? `<h4>Features</h4><ul class="feats">${feats.map((f) => `<li>${featureText(m, f)}${freq(f.type)}</li>`).join('')}</ul>` : ''}
