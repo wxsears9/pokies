@@ -2,7 +2,7 @@
 // Each presenter adds its prizes to the WIN meter as they're revealed and returns the total in cents.
 import { fmt, fmtShort } from './store.js';
 import { sfx } from './audio.js';
-import { symHTML, valLabel, JP_LABEL } from './sym.js';
+import { symHTML, valLabel, JP_LABEL, orbHTML as orbArt } from './sym.js';
 
 const BIG_JP = new Set(['major', 'maxi', 'grand']);
 
@@ -46,10 +46,8 @@ function overlayGrid(v, cls) {
   return { lay, cell: (r, c) => cells[r * m.rows + c], cells };
 }
 
-function orbHTML(v, v2, orb) {
-  const cls = v2?.jp ? ` jp jp-${v2.jp}` : v2?.x ? ' boost' : '';
-  return `<div class="sym orb o-${orb}${cls}"><span>${valLabel(v2, v.betCents)}</span></div>`;
-}
+const orbHTML = (v, v2, orb) => orbArt(v.m, v2, orb, v.betCents);
+const starArt = (v) => `<svg class="art" viewBox="0 0 100 100"><use href="#a-${v.m.def.id}-star"/></svg>`;
 const pop = (e) => { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); };
 
 // ───────── Free games ─────────
@@ -252,7 +250,7 @@ async function board(v, f, ctx) {
     if (slots[r].length < 4) {
       slots[r].push(c);
       const e = slot(r, slots[r].length - 1);
-      e.innerHTML = `<span>⭐</span><b>${valLabel(val, v.betCents)}</b>`;
+      e.innerHTML = `${starArt(v)}<b>${valLabel(val, v.betCents)}</b>`;
       e.classList.add('full');
       pop(e);
       return true;
@@ -285,7 +283,7 @@ async function board(v, f, ctx) {
     }
     for (const sr of st.stars) {
       const e = scell(sr.r, sr.c + 1);
-      e.innerHTML = `<span>⭐</span><b>${valLabel(sr.v, v.betCents)}</b>`;
+      e.innerHTML = `${starArt(v)}<b>${valLabel(sr.v, v.betCents)}</b>`;
       pop(e);
       sfx.land(slots[sr.r].length);
       await v.wait(200);
@@ -477,7 +475,7 @@ function spinWheelTo(v, lay, segs, idx) {
   const g = lay.querySelector('.wrot');
   const N = segs.length, a = 360 / N;
   const target = 360 * 6 - (idx + 0.5 + (Math.random() - 0.5) * 0.6) * a;
-  const dur = v.dead ? 1 : 5200;
+  const dur = v.dead ? 1 : 5200 / v.pace;
   return new Promise((done) => {
     const t0 = performance.now();
     let lastSeg = -1;

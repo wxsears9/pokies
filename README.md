@@ -16,7 +16,12 @@ Free-play pokies (slot machines) for fun — no real money. An installable web a
 | Wheel bonus | Neon Prize Wheel (91.0%), Carnival Wheel (92.8%) |
 | Classic Vegas | Sapphire Sevens (92.0%), Triple Ruby (90.0%), Cherry Bells (94.0%) |
 
-Bets run from $0.25 to $10 a spin. Balance, stats and the growing Major/Grand jackpots are saved on the device.
+**Betting works like an Australian pokie:** pick a denomination (1c to $2), how many lines to play, and the credits bet
+per line (ways games bet ×1 to ×10 instead). The total is capped at $10 a spin. Playing fewer lines wins less often but
+pays the same per line, so the return doesn't change. Balance, stats and the growing Major/Grand jackpots are saved on the device.
+
+**Settings** (⚙︎): a spin-speed slider from 0.25× to 4× (reels, win counts, bonuses), a choice of two looks
+(pub cabinet or modern), and sound. Symbols are original SVG artwork drawn in `app/js/art.js`.
 
 The multi-line machines pay something on about 32–38% of spins, in line with research on Australian pokies
 (roughly a third of spins, many of them less than the bet). The 3-reel Vegas machines pay on 13–16%, like the real ones.
