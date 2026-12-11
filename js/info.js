@@ -2,6 +2,7 @@
 import { fmt } from './store.js';
 import { symHTML, symText, JP_LABEL } from './sym.js';
 import { TUNING } from './engine/engine.js';
+import { GAMBLE_LIMIT, GAMBLE_TRIES } from './gamble.js';
 
 export const VOL = ['', 'Low', 'Low–medium', 'Medium', 'High', 'Very high'];
 const JP_ORDER = ['grand', 'maxi', 'major', 'minor', 'mini'];
@@ -78,6 +79,8 @@ export function openInfo(v) {
     ${feats.length ? `<h4>Features</h4><ul class="feats">${feats.map((f) => `<li>${featureText(m, f)}${freq(f.type)}</li>`).join('')}</ul>` : ''}
     ${jpHtml}
     <h4>Pays</h4>${pays}
+    <h4>Gamble</h4>
+    <p class="note">After a win, tap <b>GAMBLE</b> (or press G). Guess the next card's colour to double the win, or its suit for 4×. A wrong guess loses that win. Up to ${GAMBLE_TRIES} gambles in a row, gamble limit ${fmt(GAMBLE_LIMIT)}. Keys: R, B, H, D, C, S, and Space to take the win. It's a fair 1-in-2 (or 1-in-4) guess, so it doesn't change the return.</p>
     <p class="note small">Return to player is the long-run average measured over millions of simulated spins, including the jackpots' growth. Every spin is random and independent. No real money.</p>
   </div>`;
   const close = () => modal.remove();

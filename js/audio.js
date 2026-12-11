@@ -95,4 +95,5 @@ export const sfx = {
   stomp: () => { tone(70, 0.35, { to: 35, vol: 0.4 }); noise(0.3, { f: 300, vol: 0.22 }); },
   gem: () => { bell(hz(96), 0, 0.1); bell(hz(100), 0.05, 0.1); },
   boost: () => tone(500, 0.3, { to: 1500, type: 'sawtooth', vol: 0.05 }),
+  lose: () => { [67, 63, 58].forEach((n, i) => tone(hz(n), 0.32, { at: i * 0.16, vol: 0.09, type: 'triangle' })); },
 };
