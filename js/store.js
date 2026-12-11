@@ -1,0 +1,46 @@
+// Everything is saved on this device (localStorage). Money is kept in whole cents.
+const KEY = 'pokies-v1';
+export const START_BALANCE = 100000; // $1,000
+export const TOP_UP = 100000;
+export const BETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10];
+const DEFAULT_BET = 3; // $1
+
+function fresh() {
+  return { v: 1, balance: START_BALANCE, muted: false, machines: {}, stats: {}, topups: 0, created: Date.now() };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === 1) return s;
+  } catch { /* start fresh */ }
+  return fresh();
+}
+let S = load();
+
+export const store = {
+  get balance() { return S.balance; },
+  set balance(c) { S.balance = Math.round(c); },
+  get muted() { return S.muted; },
+  set muted(v) { S.muted = !!v; this.save(); },
+  get topups() { return S.topups; },
+  save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage full or private mode */ } },
+  machine(id) { return (S.machines[id] ??= { bet: DEFAULT_BET, jp: {} }); },
+  stat(id) { return (S.stats[id] ??= { spins: 0, bet: 0, won: 0, best: 0, feats: 0, jackpots: 0, last: 0 }); },
+  allStats() { return S.stats; },
+  topUp() { S.balance += TOP_UP; S.topups++; this.save(); },
+  resetStats() { S.stats = {}; S.topups = 0; this.save(); },
+  resetAll() { const muted = S.muted; S = fresh(); S.muted = muted; this.save(); },
+};
+
+export const fmt = (cents) => {
+  const neg = cents < 0;
+  const s = (Math.abs(cents) / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (neg ? '-$' : '$') + s;
+};
+// Short form for symbols and wheel segments: $2.50, $25, $1.2K
+export const fmtShort = (cents) => {
+  const d = cents / 100;
+  if (d >= 10000) return '$' + (d / 1000).toFixed(d >= 100000 ? 0 : 1).replace(/\.0$/, '') + 'K';
+  if (d >= 100 || Number.isInteger(d)) return '$' + Math.round(d).toLocaleString('en-AU');
+  return '$' + d.toFixed(2);
+};

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="20%" r="90%"><stop offset="0" stop-color="#5b2bb0"/><stop offset="1" stop-color="#0b0618"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6b0"/><stop offset=".55" stop-color="#ffb800"/><stop offset="1" stop-color="#ff6a00"/></linearGradient>
+    <linearGradient id="reel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9b3a0"/><stop offset=".3" stop-color="#fffdf2"/><stop offset=".7" stop-color="#fffdf2"/><stop offset="1" stop-color="#b9b3a0"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="56" y="132" width="400" height="248" rx="34" fill="url(#gold)"/>
+  <rect x="78" y="154" width="356" height="204" rx="20" fill="#1a1030"/>
+  <rect x="90" y="166" width="104" height="180" rx="10" fill="url(#reel)"/>
+  <rect x="204" y="166" width="104" height="180" rx="10" fill="url(#reel)"/>
+  <rect x="318" y="166" width="104" height="180" rx="10" fill="url(#reel)"/>
+  <g font-family="Georgia, serif" font-weight="900" font-style="italic" font-size="132" text-anchor="middle" fill="#e8132b" stroke="#fff" stroke-width="6" paint-order="stroke">
+    <text x="142" y="303">7</text><text x="256" y="303">7</text><text x="370" y="303">7</text>
+  </g>
+  <rect x="70" y="252" width="372" height="8" rx="4" fill="#ff2a6d" opacity=".85"/>
+  <text x="256" y="108" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="64" text-anchor="middle" fill="url(#gold)" letter-spacing="6">POKIES</text>
+  <circle cx="128" cy="430" r="16" fill="#ffd23f"/><circle cx="192" cy="430" r="16" fill="#5ef0ff"/><circle cx="256" cy="430" r="16" fill="#ff2a6d"/><circle cx="320" cy="430" r="16" fill="#7dff7a"/><circle cx="384" cy="430" r="16" fill="#c77dff"/>
+</svg>
