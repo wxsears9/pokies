@@ -56,7 +56,7 @@ function lobby() {
 function stats() {
   const all = store.allStats();
   const rows = MACHINES.filter((d) => all[d.id]?.spins).map((d) => ({ d, s: all[d.id] }));
-  const tot = rows.reduce((a, { s }) => ({ spins: a.spins + s.spins, bet: a.bet + s.bet, won: a.won + s.won, feats: a.feats + s.feats, jackpots: a.jackpots + s.jackpots, best: Math.max(a.best, s.best) }), { spins: 0, bet: 0, won: 0, feats: 0, jackpots: 0, best: 0 });
+  const tot = rows.reduce((a, { s }) => ({ spins: a.spins + s.spins, bet: a.bet + s.bet, won: a.won + s.won, feats: a.feats + s.feats, jackpots: a.jackpots + s.jackpots, best: Math.max(a.best, s.best), gambles: a.gambles + (s.gambles || 0), gnet: a.gnet + (s.gnet || 0) }), { spins: 0, bet: 0, won: 0, feats: 0, jackpots: 0, best: 0, gambles: 0, gnet: 0 });
   const ret = (s) => (s.bet ? `${((s.won / s.bet) * 100).toFixed(1)}%` : '—');
   root.innerHTML = `<div class="lobby statsv">${topBar()}
     <main>
@@ -70,12 +70,13 @@ function stats() {
         <div><small>Biggest win</small><b>${fmt(tot.best)}</b></div>
         <div><small>Features</small><b>${tot.feats.toLocaleString()}</b></div>
         <div><small>Top-ups</small><b>${store.topups} × ${fmtShort(TOP_UP)}</b></div>
+        <div class="${tot.gnet >= 0 ? 'up' : 'down'}"><small>Gambles · net</small><b>${tot.gambles.toLocaleString()} · ${fmt(tot.gnet)}</b></div>
       </div>
       ${rows.length ? `<div class="tablewrap"><table class="st">
         <thead><tr><th>Machine</th><th>Spins</th><th>Bet</th><th>Won</th><th>Your return</th><th>Machine RTP</th><th>Best win</th><th>Features</th></tr></thead>
         <tbody>${rows.map(({ d, s }) => `<tr><td><a href="#/m/${d.id}">${d.icon} ${d.name}</a></td><td>${s.spins.toLocaleString()}</td><td>${fmt(s.bet)}</td><td>${fmt(s.won)}</td><td class="${s.won >= s.bet ? 'up' : 'down'}">${ret(s)}</td><td>${(d.rtp * 100).toFixed(1)}%</td><td>${fmt(s.best)}</td><td>${s.feats}</td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="empty">No spins yet. Pick a machine in the lobby.</p>'}
-      <p class="note">“Your return” is what you've actually won back per dollar bet. Over thousands of spins it drifts toward the machine's RTP; over a few hundred it can be far above or below.</p>
+      <p class="note">“Your return” is what you've actually won back per dollar bet, gambles included. Over thousands of spins it drifts toward the machine's RTP; over a few hundred it can be far above or below.</p>
       <div class="sv-btns"><button class="rs">Reset stats</button><button class="ra">Reset everything</button></div>
     </main>
   </div>`;

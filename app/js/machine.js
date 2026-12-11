@@ -6,6 +6,7 @@ import { sfx, unlock } from './audio.js';
 import { symHTML, cellHTML, symText, JP_LABEL } from './sym.js';
 import { presentFeature, chooseOption } from './features.js';
 import { openInfo } from './info.js';
+import { runGamble, canGamble, pickKey } from './gamble.js';
 
 const JP_ORDER = ['grand', 'maxi', 'major', 'minor', 'mini'];
 const LINE_COLORS = ['#ffe14d', '#4dd2ff', '#ff5c8a', '#7dff7a', '#ff9f43', '#c58bff', '#ffffff', '#00f5d4', '#ff6bd6', '#a0ff4d'];
@@ -65,7 +66,7 @@ export class MachineView {
             <div class="betv"><small>BET</small><b class="betamt"></b></div>
             <button class="bplus" aria-label="Raise bet">+</button>
           </div>
-          <div class="winbox"><small>WIN</small><b class="winamt">$0.00</b></div>
+          <div class="winbox"><small>WIN</small><b class="winamt">$0.00</b><button class="gamble" hidden>GAMBLE</button></div>
           <button class="spin" aria-label="Spin"><span>SPIN</span></button>
         </div>
       </div>`;
@@ -81,8 +82,14 @@ export class MachineView {
     this.fsbar = q('.fsbar');
     this.counterEl = q('.counter');
     this.spinBtn = q('.spin');
+    this.gBtn = q('.gamble');
+    this.gBtn.onclick = () => this.gamble();
 
-    q('.back').onclick = () => { if (!this.busy) location.hash = '#/'; else this.say('Finish this spin first'); };
+    q('.back').onclick = () => {
+      if (this.gambling) { this.gambleTake?.(); location.hash = '#/'; }
+      else if (!this.busy) location.hash = '#/';
+      else this.say('Finish this spin first');
+    };
     q('.info').onclick = () => { if (!this.busy) openInfo(this); };
     q('.bminus').onclick = () => this.changeBet(-1);
     q('.bplus').onclick = () => this.changeBet(1);
@@ -131,6 +138,8 @@ export class MachineView {
   onKey(e) {
     if (e.target.closest?.('input, textarea')) return;
     if (document.querySelector('.modal')) { if (e.key === 'Escape') document.querySelector('.modal')?.remove(); return; }
+    if (this.gambling && !e.metaKey && !e.ctrlKey && pickKey(e.key)) { this.gamblePick?.(pickKey(e.key)); return; }
+    if ((e.key === 'g' || e.key === 'G') && !this.busy) { this.gamble(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       const waiting = this.el.querySelector('[data-key-action]');
@@ -155,6 +164,7 @@ export class MachineView {
   }
   changeBet(dir) {
     if (this.busy) return;
+    this.offerGamble(0);
     const i = Math.max(0, Math.min(BETS.length - 1, this.ms.bet + dir));
     if (i === this.ms.bet) return;
     this.ms.bet = i;
@@ -385,6 +395,7 @@ export class MachineView {
   // ───────── the spin ─────────
   async spin() {
     unlock();
+    if (this.gambling) { this.gambleTake?.(); return; }
     if (this.busy) { this.speed = 4; this.slam(); return; }
     const bet = this.betCents;
     if (store.balance < bet) {
@@ -396,6 +407,7 @@ export class MachineView {
     this.busy = true;
     this.speed = 1;
     this.el.classList.add('busy');
+    this.offerGamble(0);
     this.stopCycle();
     this.clearMarks();
     const d = this.m.def;
@@ -460,5 +472,33 @@ export class MachineView {
     this.speed = 1;
     this.el.classList.remove('busy');
     if (this.dead && !location.hash.startsWith('#/m/')) this.app.render();
+    else if (canGamble(won)) this.offerGamble(won);
+  }
+
+  // ───────── gamble ─────────
+  offerGamble(cents) {
+    this.gOffer = cents;
+    this.gBtn.hidden = !cents;
+  }
+  async gamble() {
+    const cents = this.gOffer;
+    if (!cents || this.busy) return;
+    unlock();
+    this.offerGamble(0);
+    this.stopCycle();
+    this.clearMarks();
+    this.busy = true;
+    this.gambling = true;
+    this.el.classList.add('gambling');
+    this.say('Red or black doubles it. A suit pays 4×.');
+    const final = await runGamble(this, cents);
+    this.gambling = false;
+    this.busy = false;
+    this.speed = 1;
+    this.el.classList.remove('gambling');
+    if (this.dead) return;
+    this.setWin(final);
+    this.updateBalance();
+    this.say(final ? `You took ${fmt(final)}` : 'The gamble lost. Good luck on the next spin!');
   }
 }

@@ -512,7 +512,7 @@ async function wheel(v, f, ctx) {
   v.clearMarks();
   await v.banner('WHEEL BONUS', 'Spin the wheel!', 1600, 'fs');
   const W = v.stage.clientWidth, H = v.stage.clientHeight;
-  const D = Math.floor(Math.min(W, H) * 0.95);
+  const D = Math.max(160, Math.floor(Math.min(W, H) * 0.95)); // the stage is 0×0 if you left mid-bonus
   const lay = el('div', 'wheelfx');
   lay.addEventListener('pointerdown', (e) => e.stopPropagation());
   const draw = (segs, outer) => {

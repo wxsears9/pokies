@@ -18,6 +18,12 @@ Free-play pokies (slot machines) for fun — no real money. An installable web a
 
 Bets run from $0.25 to $10 a spin. Balance, stats and the growing Major/Grand jackpots are saved on the device.
 
+The multi-line machines pay something on about 32–38% of spins, in line with research on Australian pokies
+(roughly a third of spins, many of them less than the bet). The 3-reel Vegas machines pay on 13–16%, like the real ones.
+
+**Gamble:** after any win, guess the next card's colour to double it or its suit for 4×, up to 5 times in a row
+(gamble limit $5,000). It's a fair guess, so it doesn't change any machine's return.
+
 ## Install
 
 - **iPhone:** open the link in Safari → Share → Add to Home Screen.

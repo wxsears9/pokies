@@ -17,6 +17,8 @@ const CARDS = {
 const cards = (ids, pays) => Object.fromEntries(ids.map((id) => [id, { ...CARDS[id], ...(pays ? { pays: pays[id] } : {}) }]));
 const CARD_W = { A: 8, K: 8, Q: 9, J: 9, T: 10, N: 10 };
 const CARD_W5 = { A: 9, K: 9, Q: 10, J: 10, T: 11 };
+// Heavier low cards and more wilds give the ~35% win rate of real multi-line pokies.
+const CARD_HI = { A: 12, K: 12, Q: 13, J: 13, T: 14 };
 
 export const FAMILIES = [
   { id: 'link', name: 'Hold & Spin', blurb: 'Lock the cash symbols, 3 respins, fill the screen for the Grand' },
@@ -45,7 +47,7 @@ export const MACHINES = [
       O: { kind: 'orb', orb: 'opal', valued: 'holdspin' },
     },
     strips: {
-      base: { W: [0, 3, 3, 3, 3], KA: 3, CR: 4, KO: 5, BI: 5, ...CARD_W5, O: 5 },
+      base: { W: [0, 8, 8, 8, 8], KA: 3, CR: 3, KO: 4, BI: 4, ...CARD_HI, O: 6 },
       stacks: { O: 3, KA: 3 },
     },
     features: [{
@@ -73,8 +75,8 @@ export const MACHINES = [
       S: { kind: 'scatter', e: '🌸' },
     },
     strips: {
-      base: { W: [0, 3, 3, 3, 3], EN: 3, LA: 4, FA: 5, CH: 5, ...CARD_W5, O: 5, S: [0, 3, 3, 3, 0] },
-      free: { W: [0, 3, 3, 3, 3], EN: 3, LA: 4, FA: 5, CH: 5, ...CARD_W5, O: 13, S: [0, 3, 3, 3, 0] },
+      base: { W: [0, 7, 7, 7, 7], EN: 3, LA: 3, FA: 4, CH: 4, ...CARD_HI, O: 6, S: [0, 4, 3, 4, 0] },
+      free: { W: [0, 7, 7, 7, 7], EN: 3, LA: 3, FA: 4, CH: 4, ...CARD_HI, O: 16, S: [0, 4, 3, 4, 0] },
       stacks: { O: 3, EN: 2 },
     },
     scatter: { sym: 'S', pays: { 3: 2 } },
@@ -134,8 +136,8 @@ export const MACHINES = [
       S: { kind: 'scatter', e: '🥁' },
     },
     strips: {
-      base: { W: [0, 3, 3, 3, 3], LI: 3, GI: 4, ZE: 5, HI: 5, ...CARD_W5, R: 5, S: [3, 3, 3, 0, 0] },
-      free: { W: [0, 3, 3, 3, 3], LI: 3, GI: 4, ZE: 5, HI: 5, ...CARD_W5, R: 12, S: [3, 3, 3, 0, 0] },
+      base: { W: [0, 7, 7, 7, 7], LI: 3, GI: 3, ZE: 4, HI: 4, ...CARD_HI, R: 6, S: [4, 3, 4, 0, 0] },
+      free: { W: [0, 7, 7, 7, 7], LI: 3, GI: 3, ZE: 4, HI: 4, ...CARD_HI, R: 15, S: [4, 3, 4, 0, 0] },
       stacks: { R: 3, LI: 2 },
     },
     scatter: { sym: 'S', pays: { 3: 3 } },
@@ -166,8 +168,8 @@ export const MACHINES = [
       S: { kind: 'scatter', e: '☄️' },
     },
     strips: {
-      base: { W: [0, 3, 3, 3, 3], RO: 3, AL: 4, UF: 5, MO: 5, ...CARD_W5, ST: 7, S: [0, 3, 3, 3, 0] },
-      free: { W: [0, 3, 3, 3, 3], RO: 3, AL: 4, UF: 5, MO: 5, ...CARD_W5, ST: 12, S: [0, 3, 3, 3, 0] },
+      base: { W: [0, 7, 7, 7, 7], RO: 3, AL: 3, UF: 4, MO: 4, ...CARD_HI, ST: 8, S: [0, 4, 3, 4, 0] },
+      free: { W: [0, 7, 7, 7, 7], RO: 3, AL: 3, UF: 4, MO: 4, ...CARD_HI, ST: 15, S: [0, 4, 3, 4, 0] },
       stacks: { ST: 2, RO: 2 },
     },
     scatter: { sym: 'S', pays: { 3: 3 } },
@@ -244,7 +246,7 @@ export const MACHINES = [
       S: { kind: 'scatter', e: '🪙' },
     },
     strips: {
-      base: { W: [0, 3, 3, 3, 0], HO: 8, EA: 6, WO: 6, DE: 6, BE: 7, ...CARD_W, S: 2 },
+      base: { W: [0, 4, 4, 4, 0], HO: 8, EA: 6, WO: 6, DE: 6, BE: 7, ...CARD_W, S: 2 },
       stacks: { HO: 4, EA: 3, WO: 3, DE: 2, BE: 2 },
     },
     scatter: { sym: 'S', pays: { 3: 2, 4: 10, 5: 50 } },
@@ -268,22 +270,22 @@ export const MACHINES = [
       PH: { e: '🍑', pays: { 3: 15, 4: 40, 5: 100 } },
       BA: { e: '🎋', pays: { 3: 10, 4: 30, 5: 80 } },
       LO: { e: '🪷', pays: { 3: 10, 4: 25, 5: 60 } },
-      ...cards(['A', 'K', 'Q', 'J', 'T', 'N'], {
+      ...cards(['A', 'K', 'Q', 'J', 'T'], {
         A: { 3: 5, 4: 15, 5: 40 }, K: { 3: 5, 4: 15, 5: 40 }, Q: { 3: 5, 4: 10, 5: 30 },
-        J: { 3: 5, 4: 10, 5: 30 }, T: { 3: 5, 4: 10, 5: 25 }, N: { 3: 5, 4: 10, 5: 25 },
+        J: { 3: 5, 4: 10, 5: 30 }, T: { 3: 5, 4: 10, 5: 25 },
       }),
       S: { kind: 'scatter', e: '🥠' },
     },
     strips: {
-      base: { W: [0, 2, 2, 2, 0], TI: 4, PE: 5, PH: 5, BA: 6, LO: 6, ...CARD_W, S: [4, 4, 4, 0, 0] },
+      base: { W: [0, 5, 5, 5, 0], TI: 3, PE: 4, PH: 4, BA: 5, LO: 5, A: 8, K: 8, Q: 9, J: 9, T: 10, S: [3, 4, 3, 0, 0] },
       stacks: { TI: 2 },
     },
     scatter: { sym: 'S', pays: { 3: 2 } },
     features: [{
       type: 'freespins', sym: 'S', awards: { 3: 0 }, retrig: true,
       choice: [
-        { spins: 14, mults: [2, 3] },
-        { spins: 13, mults: [3, 4, 5] },
+        { spins: 20, mults: [2, 3, 5] },
+        { spins: 15, mults: [3, 4, 5] },
         { spins: 10, mults: [5, 6, 8] },
         { spins: 7, mults: [8, 10, 12] },
         { spins: 4, mults: [12, 15, 20] },
@@ -374,7 +376,7 @@ export const MACHINES = [
       E: { kind: 'scatter', e: '🎡' },
     },
     strips: {
-      base: { W: [0, 3, 3, 3, 3], EL: 3, CA: 4, PO: 4, BA: 5, TI: 5, A: 9, K: 9, Q: 10, J: 10, T: 11, E: [0, 5, 5, 5, 0] },
+      base: { W: [0, 7, 7, 7, 7], EL: 3, CA: 3, PO: 4, BA: 4, TI: 4, ...CARD_HI, E: [0, 6, 6, 6, 0] },
       stacks: { EL: 2 },
     },
     features: [{

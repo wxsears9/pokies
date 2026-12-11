@@ -43,13 +43,15 @@ export function makeLines(rows, reels, n) {
     for (let r = 0; r < rows; r++) if (!p.length || Math.abs(r - p[p.length - 1]) <= 1) { p.push(r); rec(p); p.pop(); }
   };
   rec([]);
+  // Like real paytables: straight lines, then the symmetric shapes (V, U, zigzag), then the rest.
+  // Symmetric lines come first because they cover every path across the first three reels.
   const order = rows === 3 ? [1, 0, 2] : rows === 4 ? [1, 2, 0, 3] : [...Array(rows).keys()];
   const score = (p) => {
     let ch = 0, tot = 0;
     for (let i = 1; i < p.length; i++) { const d = p[i] - p[i - 1]; if (d) ch++; tot += Math.abs(d); }
-    if (!ch) return order.indexOf(p[0]) - 100;
-    const sym = p.every((v, i) => v === p[p.length - 1 - i]) ? 0 : 5;
-    return ch * 10 + sym + tot + Math.abs(p[0] - p[p.length - 1]) * 0.1;
+    if (!ch) return order.indexOf(p[0]) - 1000;
+    const sym = p.every((v, i) => v === p[p.length - 1 - i]) ? 0 : 500;
+    return sym + ch * 10 + tot + order.indexOf(p[0]) * 0.1;
   };
   all.sort((a, b) => score(a) - score(b) || a.join('').localeCompare(b.join('')));
   return all.slice(0, n);
