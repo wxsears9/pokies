@@ -1,4 +1,4 @@
-// Settings: spin speed (0.25× to 4×, for reels, win counts, bonuses and banners), the screen look, and sound.
+// Settings: spin speed (0.25× to 4×, for reels, win counts, bonuses and banners), the screen look, lobby lights and motion, and sound.
 import { store, SPEEDS } from './store.js';
 import { setMuted, sfx } from './audio.js';
 
@@ -11,6 +11,8 @@ const toSlider = (v) => Math.round((100 * Math.log(v / SPEEDS.min)) / Math.log(S
 const speedWord = (v) => (v <= 0.4 ? 'Very slow' : v < 0.85 ? 'Slow' : v <= 1.15 ? 'Normal' : v < 2.2 ? 'Fast' : v < 3.4 ? 'Turbo' : 'Super turbo');
 
 export const applyLook = () => { document.documentElement.dataset.look = store.settings.look; };
+// Lights and motion: the twinkling sign, chasing bulbs, spotlights and floating coins in the lobby.
+export const applyMotion = () => { document.documentElement.dataset.motion = store.settings.motion === false ? 'off' : 'on'; };
 
 export function openSettings(view) {
   const st = store.settings;
@@ -31,6 +33,8 @@ export function openSettings(view) {
       <button data-look="cabinet"><i class="lk lk-cab"></i><b>Pub cabinet</b><small>Lit-up topper, chrome frame and a button deck, like the real machines</small></button>
       <button data-look="modern"><i class="lk lk-mod"></i><b>Modern</b><small>Sleek glass panels and soft glow</small></button>
     </div>
+    <h4>Lights &amp; motion</h4>
+    <label class="toggle"><input type="checkbox" class="mot" ${store.settings.motion === false ? '' : 'checked'}><span></span> Twinkling lights, spotlights and moving coins in the lobby</label>
     <h4>Sound</h4>
     <label class="toggle"><input type="checkbox" class="snd" ${store.muted ? '' : 'checked'}><span></span> Sound effects</label>
   </div>`;
@@ -55,8 +59,10 @@ export function openSettings(view) {
   q('.snd').onchange = (e) => {
     store.muted = !e.target.checked;
     setMuted(store.muted);
-    document.querySelector('.mute')?.replaceChildren(store.muted ? '🔇' : '🔊');
+    const m = document.querySelector('.mute');
+    if (m) m.textContent = m.classList.contains('pill') ? (store.muted ? 'Sound off' : 'Sound on') : (store.muted ? '🔇' : '🔊');
   };
+  q('.mot').onchange = (e) => { store.setSetting('motion', e.target.checked); applyMotion(); };
   show();
   marks();
   const close = () => modal.remove();

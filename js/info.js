@@ -35,7 +35,7 @@ export function openInfo(v) {
   const m = v.m, d = m.def, bet = v.betCents, t = TUNING[d.id] || {};
   const money = (u) => fmt(Math.round(u * bet));
   const L = v.ms.lines || d.pay.lines;
-  const way = d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : v.opts.mult ? `All ${d.pay.lines} lines` : d.pay.lines > 1 ? `${L} of ${d.pay.lines} lines` : '1 line';
+  const way = d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : d.pay.lines > 1 ? `${L} of ${d.pay.lines} lines` : '1 line';
   const feats = d.features;
   const freq = (type) => (t.freq?.[type] ? ` <i class="freq">About 1 in ${t.freq[type]} spins.</i>` : '');
 

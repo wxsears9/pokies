@@ -37,7 +37,7 @@ export class MachineView {
   get unit() { const d = this.m.def; return d.pay.type === 'ways' ? this.m.unit : this.m.tune.pay / (this.ms.lines || d.pay.lines); }
   get betLabel() {
     const d = this.m.def, o = this.opts, c = this.ms.cpl;
-    if (o.lines || o.mult) { const n = o.lines ? this.ms.lines : d.pay.lines; return `${n} line${n > 1 ? 's' : ''} × ${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}`; }
+    if (o.lines) return `${this.ms.lines} line${this.ms.lines > 1 ? 's' : ''} × ${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}`;
     if (o.ways) return `${this.credits} credits × ${denomLabel(this.ms.denom)}`;
     return `${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}${d.pay.lines > 1 ? ` on ${d.pay.lines} lines` : ''}`;
   }
@@ -205,9 +205,8 @@ export class MachineView {
   deckHTML() {
     const o = this.opts;
     const lines = o.lines ? `<div class="drow drow-l"><span class="dlabel">PLAY</span>${o.lines.map((n) => `<button data-lines="${n}"><b>${n}</b><small>${n > 1 ? 'LINES' : 'LINE'}</small></button>`).join('')}</div>` : '';
-    const x = o.ways || o.mult;
-    const lab = o.lines ? 'BET / LINE' : x ? 'BET' : 'CREDITS';
-    const bets = `<div class="drow drow-c"><span class="dlabel">${lab}</span>${o.cpl.map((c) => `<button data-cpl="${c}"><b>${x ? '×' + c : c}</b><small>${x ? `${o.base * c} CR` : c > 1 ? 'CREDITS' : 'CREDIT'}</small></button>`).join('')}</div>`;
+    const lab = o.lines ? 'BET / LINE' : o.ways ? 'BET' : 'CREDITS';
+    const bets = `<div class="drow drow-c"><span class="dlabel">${lab}</span>${o.cpl.map((c) => `<button data-cpl="${c}"><b>${o.ways ? '×' + c : c}</b><small>${o.ways ? `${o.base * c} CR` : c > 1 ? 'CREDITS' : 'CREDIT'}</small></button>`).join('')}</div>`;
     return `<div class="deck${o.lines ? ' two' : ''}">${lines}${bets}</div>`;
   }
   setBet(change, keep) {

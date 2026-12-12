@@ -1,8 +1,8 @@
 // Lobby, stats and page switching.
 import { MACHINES, FAMILIES, getMachine } from './engine/engine.js';
 import { store, fmt, fmtShort, START_BALANCE, TOP_UP } from './store.js';
-import { denomsFor, denomLabel, hasJackpots } from './bet.js';
-import { openSettings, applyLook } from './settings.js';
+import { denomsFor, denomLabel } from './bet.js';
+import { openSettings, applyLook, applyMotion } from './settings.js';
 import { sfx, unlock, setMuted } from './audio.js';
 import { MachineView } from './machine.js';
 import { VOL } from './info.js';
@@ -12,7 +12,72 @@ let view = null;
 
 setMuted(store.muted);
 applyLook();
+applyMotion();
 document.addEventListener('pointerdown', unlock, { capture: true });
+
+// The linked jackpot sign shows the biggest Grand and Major on the floor right now. Minor and Mini are worth
+// 5,000 and 1,000 credits, so they're shown at the smallest denomination (1c) and go up with it.
+function linkSign() {
+  const top = (k) => Math.max(0, ...MACHINES.filter((d) => d.jackpots?.[k]).map((d) => {
+    const j = d.jackpots[k];
+    return j.usd ? store.machine(d.id).jpc?.[k] ?? j.usd * 100 : j.cr;
+  }));
+  const plaques = [['GRAND', 'grand', '#ff5fc8', '#b0057a'], ['MAJOR', 'major', '#ffb23a', '#c25400'], ['MINOR', 'minor', '#5ec8ff', '#0a5fc4'], ['MINI', 'mini', '#7dff6b', '#149a2a']];
+  return `<div class="link"><div class="link-in">${plaques.map(([n, k, c, d]) => `<div class="ljp" style="--c:${c};--d:${d}"><small>${n}</small><b>${fmt(Math.round(top(k)))}</b></div>`).join('')}</div></div>`;
+}
+
+const muteLabel = () => (store.muted ? 'Sound off' : 'Sound on');
+function topBar(here) {
+  return `<header class="ltop">
+    <div class="lbal"><small>CREDIT</small><b>${fmt(store.balance)}</b></div>
+    <nav>
+      <button class="pill go topup" title="Add free credit">+ ${fmtShort(TOP_UP)}</button>
+      ${here === 'stats' ? '<a class="pill blue" href="#/">Lobby</a>' : '<a class="pill blue" href="#/stats">Stats</a>'}
+      <button class="pill mute">${muteLabel()}</button>
+      <button class="pill gold lgear">Settings</button>
+    </nav>
+  </header>`;
+}
+function wireTop() {
+  root.querySelector('.topup').onclick = () => { store.topUp(); sfx.coin(); render(); };
+  root.querySelector('.lgear').onclick = () => openSettings(null);
+  root.querySelector('.mute').onclick = (e) => { store.muted = !store.muted; setMuted(store.muted); e.currentTarget.textContent = muteLabel(); };
+}
+
+// In landscape the lobby stands on a stage: curtains, footlights, spotlights and a showgirl on each side.
+const side = (who, pos) => `<div class="side ${pos}" aria-hidden="true">
+  <div class="curtain"></div><div class="tassel"></div>
+  <img class="girl" src="img/${who}.webp" alt="" loading="lazy" decoding="async">
+  <div class="beam"></div><div class="footlights"></div>
+</div>`;
+const hall = (inner, cls = '') => `<div class="hall">${side('showgirl-blonde', 'l')}<div class="lobby ${cls}">${inner}</div>${side('showgirl-brunette', 'r')}</div>`;
+const decor = `<div class="rays"></div>
+  <span class="spark" style="left:12%;top:120px"></span><span class="spark" style="left:84%;top:90px;--k:1.4"></span>
+  <span class="spark" style="left:70%;top:250px;--k:.7"></span><span class="spark" style="left:24%;top:280px;--k:.8"></span>
+  <span class="lcoin big" style="left:6%;top:170px;--s:64px;--r:-20deg">$</span><span class="lcoin big" style="left:15%;top:255px;--s:38px;--r:25deg">$</span>
+  <span class="lcoin big" style="right:8%;top:150px;--s:58px;--r:18deg">$</span><span class="lcoin" style="right:17%;top:265px;--s:34px;--r:-30deg">$</span>`;
+const FAM_COLOURS = ['#ff2fb4', '#34e5ff', '#ffcc33', '#45f25a', '#ff8a2a'];
+
+function lobby() {
+  const card = (d) => {
+    const t = d.theme, g = grandUnits(d);
+    const play = `${d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : `${d.pay.lines} line${d.pay.lines > 1 ? 's' : ''}`}`;
+    const dn = denomsFor(d).map(denomLabel);
+    return `<a class="mcard" href="#/m/${d.id}" style="--c:${t.accent};--d:${t.bg2};--e:${t.bg1}">
+      <div class="arch"><i>${d.icon}</i><em title="Return to player">${(d.rtp * 100).toFixed(1)}%</em></div>
+      <div class="glass"><h3>${d.name}</h3><p>${d.tagline}</p></div>
+      <div class="foot"><span>${play}, ${dn[0]}${dn.length > 1 ? `–${dn[dn.length - 1]}` : ''}<span class="vol" title="Volatility: ${VOL[d.vol]}">${'<i class="on"></i>'.repeat(d.vol)}${'<i></i>'.repeat(5 - d.vol)}</span></span>${g != null ? `<b title="Grand jackpot">${fmtShort(Math.round(g))}</b>` : ''}</div>
+    </a>`;
+  };
+  root.innerHTML = hall(`${decor}${topBar('lobby')}
+    <div class="lsign"><div class="logo"><span data-t="POKIES">POKIES</span></div><div class="ring"></div><p class="tagline">Free play. No real money. All the fun of the pub.</p></div>
+    ${linkSign()}
+    <main>${FAMILIES.map((f, i) => `<section class="fam" style="--c:${FAM_COLOURS[i % FAM_COLOURS.length]}"><h2><span>${f.name}</span><small>${f.blurb}</small></h2>
+      <div class="cards">${MACHINES.filter((d) => d.family === f.id).map(card).join('')}</div></section>`).join('')}
+    </main>
+    <footer>Just for fun: no real money, nothing to buy, nothing to cash out. Every machine has its own payout rate (RTP) and volatility. Higher volatility means rarer but bigger wins.</footer>`);
+  wireTop();
+}
 
 function grandUnits(def) {
   const ms = store.machine(def.id);
@@ -21,52 +86,14 @@ function grandUnits(def) {
   return ms.jpc?.[k] ?? def.jackpots[k].usd * 100;
 }
 
-function topBar() {
-  return `<header class="ltop">
-    <div class="brand"><h1>POKIES</h1><small>Free play · no real money</small></div>
-    <div class="lbal"><small>BALANCE</small><b>${fmt(store.balance)}</b></div>
-    <nav>
-      <button class="topup" title="Add free credit">+ ${fmtShort(TOP_UP)}</button>
-      <a class="nbtn" href="#/stats" title="Stats">📊</a>
-      <button class="nbtn mute" title="Sound">${store.muted ? '🔇' : '🔊'}</button>
-      <button class="nbtn lgear" title="Settings">⚙︎</button>
-    </nav>
-  </header>`;
-}
-function wireTop() {
-  root.querySelector('.topup').onclick = () => { store.topUp(); sfx.coin(); render(); };
-  root.querySelector('.lgear').onclick = () => openSettings(null);
-  root.querySelector('.mute').onclick = (e) => { store.muted = !store.muted; setMuted(store.muted); e.currentTarget.textContent = store.muted ? '🔇' : '🔊'; };
-}
-
-function lobby() {
-  const card = (d) => {
-    const t = d.theme, g = grandUnits(d);
-    return `<a class="mcard" href="#/m/${d.id}" style="--bg1:${t.bg1};--bg2:${t.bg2};--accent:${t.accent};--accent2:${t.accent2};--frame:${t.frame}">
-      <div class="mc-top"><span class="mc-icon"><i>${d.icon}</i></span><span class="mc-rtp" title="Return to player">${(d.rtp * 100).toFixed(1)}%</span></div>
-      <h3>${d.name}</h3>
-      <p>${d.tagline}</p>
-      <div class="mc-play">${d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : `${d.pay.lines} line${d.pay.lines > 1 ? 's' : ''}`}${hasJackpots(d) && d.pay.lines > 1 ? ' ×1–×10' : ''} · ${denomsFor(d).map(denomLabel).filter((_, i, a) => i === 0 || i === a.length - 1).join(' to ')}</div>
-      <div class="mc-foot"><span class="vol" title="Volatility: ${VOL[d.vol]}">${'<i class="on"></i>'.repeat(d.vol)}${'<i></i>'.repeat(5 - d.vol)}</span>${g != null ? `<span class="mc-jp">GRAND ${fmtShort(Math.round(g))}</span>` : ''}</div>
-    </a>`;
-  };
-  root.innerHTML = `<div class="lobby">${topBar()}
-    <main>${FAMILIES.map((f) => `<section class="fam"><h2>${f.name}<small>${f.blurb}</small></h2>
-      <div class="cards">${MACHINES.filter((d) => d.family === f.id).map(card).join('')}</div></section>`).join('')}
-    </main>
-    <footer>Just for fun: no real money, nothing to buy, nothing to cash out. Every machine has its own payout rate (RTP) and volatility. Higher volatility means rarer but bigger wins.</footer>
-  </div>`;
-  wireTop();
-}
-
 function stats() {
   const all = store.allStats();
   const rows = MACHINES.filter((d) => all[d.id]?.spins).map((d) => ({ d, s: all[d.id] }));
   const tot = rows.reduce((a, { s }) => ({ spins: a.spins + s.spins, bet: a.bet + s.bet, won: a.won + s.won, feats: a.feats + s.feats, jackpots: a.jackpots + s.jackpots, best: Math.max(a.best, s.best), gambles: a.gambles + (s.gambles || 0), gnet: a.gnet + (s.gnet || 0) }), { spins: 0, bet: 0, won: 0, feats: 0, jackpots: 0, best: 0, gambles: 0, gnet: 0 });
   const ret = (s) => (s.bet ? `${((s.won / s.bet) * 100).toFixed(1)}%` : '—');
-  root.innerHTML = `<div class="lobby statsv">${topBar()}
+  root.innerHTML = hall(`${topBar('stats')}
     <main>
-      <div class="sv-head"><a href="#/" class="backlink">‹ Lobby</a><h2>Your stats</h2></div>
+      <div class="sv-head"><h2>Your stats</h2></div>
       <div class="tiles">
         <div><small>Spins</small><b>${tot.spins.toLocaleString()}</b></div>
         <div><small>Total bet</small><b>${fmt(tot.bet)}</b></div>
@@ -84,8 +111,7 @@ function stats() {
       </table></div>` : '<p class="empty">No spins yet. Pick a machine in the lobby.</p>'}
       <p class="note">“Your return” is what you've actually won back per dollar bet, gambles included. Over thousands of spins it drifts toward the machine's RTP; over a few hundred it can be far above or below.</p>
       <div class="sv-btns"><button class="rs">Reset stats</button><button class="ra">Reset everything</button></div>
-    </main>
-  </div>`;
+    </main>`, 'statsv');
   wireTop();
   root.querySelector('.rs').onclick = () => { if (confirm('Clear all stats? Your balance stays.')) { store.resetStats(); render(); } };
   root.querySelector('.ra').onclick = () => {

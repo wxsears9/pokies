@@ -1,6 +1,5 @@
 // The bet panel, the way Australian pokies do it: pick a denomination, how many lines to play, and how many
 // credits to bet on each line. Ways games bet a multiple of their base credits instead of choosing lines.
-// Jackpot games play every line and bet ×1 to ×10, like Lightning Link and Dragon Link (you can't pick lines).
 // Total bet = lines × credits per line × denomination, up to $10 a spin.
 export const MAX_BET = 1000; // cents
 export const DENOMS = [1, 2, 5, 10, 20, 50, 100, 200];
@@ -13,20 +12,19 @@ export const hasJackpots = (d) => Object.keys(d.jackpots).length > 0;
 
 // Denominations a machine offers: the smallest bet must fit under $10, and on jackpot games the MINOR (which
 // follows the denomination) must stay below the MAJOR, as on the real link games (1c, 2c, 5c).
+// Line games can play 1 line, so their smallest bet is 1 credit.
 export function denomsFor(d) {
   const j = d.jackpots;
-  const minCredits = d.pay.lines > 1 && !hasJackpots(d) ? 1 : d.betCredits; // line games can play 1 line
+  const minCredits = d.pay.lines > 1 ? 1 : d.betCredits;
   return DENOMS.filter((den) => minCredits * den <= MAX_BET && !(j.minor?.cr && j.major?.usd && j.minor.cr * den >= j.major.usd * 100));
 }
 
 // What this machine lets you choose
 export function betOptions(d) {
   const maxLines = d.pay.lines || 0;
-  const fixed = hasJackpots(d) && maxLines > 1;
   return {
-    lines: maxLines > 1 && !fixed ? LINE_STEPS[maxLines] || [maxLines] : null,
+    lines: maxLines > 1 ? LINE_STEPS[maxLines] || [maxLines] : null,
     ways: d.pay.type === 'ways',
-    mult: fixed, // jackpot game: every line, bet ×1–×10
     base: d.betCredits, // credits in one bet at 1 credit per line (or ×1 for ways)
     cpl: CPL,
     denoms: denomsFor(d),
