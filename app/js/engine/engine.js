@@ -31,6 +31,80 @@ export function niceUnits(x) {
   for (const [lim, st] of steps) if (x < lim) return Math.max(st, Math.round(x / st) * st);
   return x;
 }
+// ───────── jackpots at real amounts ─────────
+// Like the link games in Australian pubs: MINI and MINOR are a set number of credits, so they follow the
+// denomination (1c: $10 and $50, 2c: $20 and $100). MAJOR, MAXI and GRAND are dollar amounts that don't change
+// with the bet (MAJOR and GRAND grow). Each machine was tuned with jackpots worth `seed` × the bet; at any other
+// bet, a jackpot that is worth more than that (in multiples of the bet) is rarer by the same factor, and one worth
+// less is likelier. So a bigger bet per line wins jackpots more often (as Mo' Mummy's help screens say), and the
+// return to player stays the same whatever the bet.
+//   jp: each jackpot now, in units of the bet. jr: how much likelier it is than at the tuned reference.
+export function jackpotCtx(m, denom, betCents, meters = {}) {
+  const jp = {}, jr = {}, ju = {}, cents = {}, reset = {}, seed = {};
+  for (const [k, j] of Object.entries(m.def.jackpots)) {
+    seed[k] = j.seed;
+    const base = j.cr ? j.cr * denom : j.usd * 100;
+    const now = j.rate ? Math.max(base, meters[k] ?? base) : base;
+    cents[k] = now; reset[k] = base; jp[k] = now / betCents; ju[k] = base / betCents; jr[k] = j.seed / ju[k];
+  }
+  return { jp, jr, ju, seed, cents, reset, jrKey: Object.values(jr).map((x) => x.toPrecision(6)).join(',') };
+}
+
+// A prize table with its jackpots made likelier or rarer, keeping the table's average prize exactly as tuned.
+// Each jackpot's chance is scaled by jr, so on average it pays what it was tuned to pay (a small jackpot on a big
+// bet is made at most twice as likely, and pays a little less). The total chance stays the same: weight moves
+// between the jackpots and the cash prizes, and any difference in the average is evened out by moving weight between
+// the cheaper and the dearer cash prizes. Anything else in the table (free games, the outer wheel, a ×2) keeps its
+// chance. With plain, jackpots are scaled by jr alone and the table reports how much its total weight changed (.scale),
+// for draws the caller can make likelier instead (board boosters, the Kraken Jackpot).
+const JR_MAX = 2;
+const jtabCache = new WeakMap();
+export function jtab(ctx, tab, jpOf = (it) => it?.jp, valOf = (it) => it?.u, plain = false) {
+  const jr = ctx.jr;
+  if (!jr) return tab;
+  let byTab = jtabCache.get(tab);
+  if (!byTab) jtabCache.set(tab, (byTab = new Map()));
+  const key = ctx.jrKey + (plain ? 'p' : '');
+  if (byTab.has(key)) return byTab.get(key);
+  const ws = tab.items.map((_, i) => tab.cum[i] - (i ? tab.cum[i - 1] : 0));
+  const isJp = (it) => { const k = jpOf(it); return k && jr[k] != null ? k : null; };
+  const nw = ws.slice();
+  let dW = 0, dE = 0; // jackpot weight added, and the average's shortfall (× total weight)
+  tab.items.forEach((it, i) => {
+    const k = isJp(it);
+    if (!k) return;
+    const r = plain ? jr[k] : Math.min(JR_MAX, jr[k]);
+    nw[i] = ws[i] * r;
+    dW += nw[i] - ws[i];
+    dE += ws[i] * ctx.seed[k] - nw[i] * ctx.ju[k];
+  });
+  if (!plain && (dW || dE)) {
+    // cash prizes, cheapest first; split into a cheaper and a dearer half and find how much each must change
+    const cash = tab.items.map((it, i) => ({ i, v: isJp(it) ? null : valOf(it) })).filter((c) => c.v != null).sort((x, y) => x.v - y.v);
+    const solve = (lo, hi) => {
+      const g = (set) => { let w = 0, c = 0; for (const x of set) { w += ws[x.i]; c += ws[x.i] * x.v; } return { w, v: w ? c / w : 0 }; };
+      const L = g(lo), H = g(hi);
+      if (!L.w || !H.w || H.v <= L.v) return false;
+      const dH = (dE + dW * L.v) / (H.v - L.v), dL = -dW - dH;
+      if (L.w + dL < 0 || H.w + dH < 0) return false;
+      for (const x of lo) nw[x.i] = ws[x.i] * (1 + dL / L.w);
+      for (const x of hi) nw[x.i] = ws[x.i] * (1 + dH / H.w);
+      return true;
+    };
+    const half = Math.ceil(cash.length / 2);
+    if (cash.length < 2 || !(solve(cash.slice(0, half), cash.slice(half)) || solve(cash.slice(0, 1), cash.slice(-1)) || solve(cash.slice(0, -1), cash.slice(-1)) || solve(cash.slice(0, 1), cash.slice(1)))) {
+      // can't balance with cash: fall back to plain scaling
+      tab.items.forEach((it, i) => { const k = isJp(it); nw[i] = k ? ws[i] * jr[k] : ws[i]; });
+    }
+  }
+  const out = wtab(tab.items.map((it, i) => [it, nw[i]]));
+  out.scale = out.total / tab.total;
+  byTab.set(key, out);
+  return out;
+}
+// The chance of filling the last spot (and winning the GRAND) follows the GRAND's size in the same way.
+const grandGate = (ctx) => ctx.jr?.grand ?? 1;
+
 const addComp = (a, b) => { a.pay += b.pay; a.feat += b.feat; a.jp += b.jp; };
 const zeroComp = () => ({ pay: 0, feat: 0, jp: 0 });
 
@@ -296,7 +370,7 @@ function spinOnce(m, ctx, st) {
     const v = m.sym[grid[r][c]].valued;
     if (v) {
       res.vals ??= grid.map((col) => col.map(() => null));
-      res.vals[r][c] = wpick(rng, m.valTabs[v]);
+      res.vals[r][c] = wpick(rng, jtab(ctx, m.valTabs[v]));
     }
   }
   const mult = free ? fsCfg.mult || 1 : 1;
@@ -361,7 +435,8 @@ function spinOnce(m, ctx, st) {
         break;
       }
       case 'match3': {
-        if (m.wild && cellsOf(m, grid, m.wild).length && rng.chance(f.p)) res.feats.push(runMatch3(m, f, ctx));
+        const p = f.p * (jtab(ctx, f.oddsTab, (l) => l, () => null, true).scale || 1);
+        if (m.wild && cellsOf(m, grid, m.wild).length && rng.chance(Math.min(1, p))) res.feats.push(runMatch3(m, f, ctx));
         break;
       }
       case 'wheel': {
@@ -425,9 +500,11 @@ function runHoldSpin(m, f, ctx, start) {
   const steps = [];
   while (left > 0 && filled < N) {
     const add = [];
-    const p = f.pLand * (f.decay ?? 1) ** Math.max(0, filled - f.trigger);
+    let p = f.pLand * (f.decay ?? 1) ** Math.max(0, filled - f.trigger);
+    if (filled === N - 1) p = Math.min(1, p * grandGate(ctx));
+    const tab = jtab(ctx, f.featVals);
     for (let i = 0; i < N; i++) {
-      if (!lock[i] && rng.r() < p) { const v = wpick(rng, f.featVals); lock[i] = v; add.push({ r: (i / C) | 0, c: i % C, v }); }
+      if (!lock[i] && rng.r() < p) { const v = wpick(rng, tab); lock[i] = v; add.push({ r: (i / C) | 0, c: i % C, v }); }
     }
     filled += add.length;
     left = add.length ? f.spins : left - 1;
@@ -452,7 +529,8 @@ function runHoldSpin(m, f, ctx, start) {
 function runRush(m, f, ctx, cells) {
   const C = m.rows, N = m.reels * C, rng = ctx.rng;
   const prize = new Array(N).fill(null);
-  const start = cells.map(([r, c]) => { const v = wpick(rng, f.vals); prize[r * C + c] = v; return { r, c, v }; });
+  const vals = jtab(ctx, f.vals);
+  const start = cells.map(([r, c]) => { const v = wpick(rng, vals); prize[r * C + c] = v; return { r, c, v }; });
   let filled = start.length, left = f.spins, credits = 0, jpw = 0;
   const steps = [], jps = [];
   const sum = () => {
@@ -463,12 +541,13 @@ function runRush(m, f, ctx, cells) {
   };
   while (left > 0 && filled < N) {
     const add = [];
-    const p = f.pLand * (f.decay ?? 1) ** Math.max(0, filled - f.trigger);
+    let p = f.pLand * (f.decay ?? 1) ** Math.max(0, filled - f.trigger);
+    if (filled === N - 1) p = Math.min(1, p * grandGate(ctx));
     for (let i = 0; i < N; i++) if (!prize[i] && rng.r() < p) add.push(i);
     if (add.length) {
       const s = sum();
       credits += s.u; jpw += s.j; jps.push(...s.l);
-      const reveal = add.map((i) => { const v = wpick(rng, f.vals); prize[i] = v; return { r: (i / C) | 0, c: i % C, v }; });
+      const reveal = add.map((i) => { const v = wpick(rng, vals); prize[i] = v; return { r: (i / C) | 0, c: i % C, v }; });
       filled += add.length; left = f.spins;
       steps.push({ reveal, collect: s.u + s.j, left });
     } else { left--; steps.push({ reveal: [], collect: 0, left }); }
@@ -491,25 +570,28 @@ function runBoard(m, f, ctx, cells, mystery) {
     if (v.u) extra[r] += v.u;
     return false;
   };
-  const start = cells.map(([, c]) => { const v = wpick(rng, f.vals); place(c, v); return { row: c, v }; });
+  const vals = jtab(ctx, f.vals), boostT = jtab(ctx, f.boostTab, undefined, () => null, true);
+  const pBoost = Math.min(1, f.pBoost * (boostT.scale || 1));
+  const start = cells.map(([, c]) => { const v = wpick(rng, vals); place(c, v); return { row: c, v }; });
   const filledCount = () => board[0].length + board[1].length + board[2].length;
   let left = f.spins;
   const steps = [];
   while (left > 0 && filledCount() < 12) {
     const boosts = [], stars = [];
     for (let r = 0; r < 3; r++) {
-      if (rng.r() < f.pBoost) {
-        const b = wpick(rng, f.boostTab);
+      if (rng.r() < pBoost) {
+        const b = wpick(rng, boostT);
         if (b.x) boost[r].m = boost[r].m === 1 ? b.x : Math.min(10, boost[r].m + b.x);
         else boost[r].jps.push(b.jp);
         boosts.push({ r, b, m: boost[r].m });
       }
     }
     let fresh = false;
-    const p = f.pStar * (f.decay ?? 1) ** Math.max(0, filledCount() - f.trigger);
+    let p = f.pStar * (f.decay ?? 1) ** Math.max(0, filledCount() - f.trigger);
+    if (filledCount() === 11) p = Math.min(1, p * grandGate(ctx));
     for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) {
       if (rng.r() < p) {
-        const v = wpick(rng, f.vals);
+        const v = wpick(rng, vals);
         const slot = board[r].length;
         const filled = place(r, v);
         fresh ||= filled;
@@ -543,14 +625,14 @@ function runZone(m, f, ctx, gemCount, cells) {
   let z = Math.min(Z, f.start + Math.max(0, gemCount - 1));
   const startZ = z;
   let left = f.spins, credits = 0, jpw = 0, guard = 0;
-  const steps = [], jps = [];
+  const steps = [], jps = [], vals = jtab(ctx, f.vals);
   while (left > 0 && guard++ < 80) {
     left--;
     const coins = [], gems = [];
     for (let r = 0; r < Z; r++) for (let c = 0; c < Z; c++) {
       const x = rng.r();
       if (x < f.pGem) gems.push({ r, c });
-      else if (x < f.pGem + f.pCoin) coins.push({ r, c, v: wpick(rng, f.vals) });
+      else if (x < f.pGem + f.pCoin) coins.push({ r, c, v: wpick(rng, vals) });
     }
     const zBefore = z;
     for (let g = 0; g < gems.length; g++) { left++; if (z < Z) z++; }
@@ -569,7 +651,7 @@ function runZone(m, f, ctx, gemCount, cells) {
 // Pick bubbles until three jackpots match. The prize is decided first; picks only reveal it.
 function runMatch3(m, f, ctx) {
   const rng = ctx.rng;
-  const prize = wpick(rng, f.oddsTab);
+  const prize = wpick(rng, jtab(ctx, f.oddsTab, (l) => l, () => null, true));
   const others = f.levels.filter((l) => l !== prize);
   const pool = [prize, prize];
   for (const o of others) { const n = rng.int(3); for (let i = 0; i < n; i++) pool.push(o); }
@@ -591,13 +673,13 @@ function runMatch3(m, f, ctx) {
 
 function runWheel(m, f, ctx, cells) {
   const rng = ctx.rng;
-  const idx = wpick(rng, f.segTab), seg = f.segs[idx];
+  const idx = wpick(rng, jtab(ctx, f.segTab, (i) => f.segs[i].jp, (i) => f.segs[i].u)), seg = f.segs[idx];
   const out = { type: 'wheel', cells, idx, seg, outer: null, fs: null, win: 0, jps: [], comp: zeroComp() };
   const award = (s) => {
     if (s.u) { out.win += s.u; out.comp.feat += s.u; }
     else if (s.jp) { const a = ctx.jp[s.jp]; out.win += a; out.comp.jp += a; out.jps.push(s.jp); }
   };
-  if (seg.up) { const j = wpick(rng, f.outerTab); out.outer = { idx: j, seg: f.outerSegs[j] }; award(f.outerSegs[j]); }
+  if (seg.up) { const j = wpick(rng, jtab(ctx, f.outerTab, (i) => f.outerSegs[i].jp, (i) => f.outerSegs[i].u)); out.outer = { idx: j, seg: f.outerSegs[j] }; award(f.outerSegs[j]); }
   else if (seg.fs) {
     const fs = runFreeSpins(m, f.fsCfg, ctx, seg.fs, null, null);
     out.fs = fs; out.win += fs.win; addComp(out.comp, fs.comp); out.jps.push(...fs.jps);

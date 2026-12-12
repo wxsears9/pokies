@@ -1,7 +1,7 @@
 // Lobby, stats and page switching.
 import { MACHINES, FAMILIES, getMachine } from './engine/engine.js';
 import { store, fmt, fmtShort, START_BALANCE, TOP_UP } from './store.js';
-import { normalise, totalCents } from './bet.js';
+import { denomsFor, denomLabel, hasJackpots } from './bet.js';
 import { openSettings, applyLook } from './settings.js';
 import { sfx, unlock, setMuted } from './audio.js';
 import { MachineView } from './machine.js';
@@ -18,7 +18,7 @@ function grandUnits(def) {
   const ms = store.machine(def.id);
   const k = def.jackpots.grand ? 'grand' : null;
   if (!k) return null;
-  return (ms.jp[k] ?? def.jackpots[k].seed) * totalCents(def, normalise(def, ms));
+  return ms.jpc?.[k] ?? def.jackpots[k].usd * 100;
 }
 
 function topBar() {
@@ -46,7 +46,7 @@ function lobby() {
       <div class="mc-top"><span class="mc-icon"><i>${d.icon}</i></span><span class="mc-rtp" title="Return to player">${(d.rtp * 100).toFixed(1)}%</span></div>
       <h3>${d.name}</h3>
       <p>${d.tagline}</p>
-      <div class="mc-play">${d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : `${d.pay.lines} line${d.pay.lines > 1 ? 's' : ''}`} · 1c to $2</div>
+      <div class="mc-play">${d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : `${d.pay.lines} line${d.pay.lines > 1 ? 's' : ''}`}${hasJackpots(d) && d.pay.lines > 1 ? ' ×1–×10' : ''} · ${denomsFor(d).map(denomLabel).filter((_, i, a) => i === 0 || i === a.length - 1).join(' to ')}</div>
       <div class="mc-foot"><span class="vol" title="Volatility: ${VOL[d.vol]}">${'<i class="on"></i>'.repeat(d.vol)}${'<i></i>'.repeat(5 - d.vol)}</span>${g != null ? `<span class="mc-jp">GRAND ${fmtShort(Math.round(g))}</span>` : ''}</div>
     </a>`;
   };

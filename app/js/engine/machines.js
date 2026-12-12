@@ -1,6 +1,9 @@
 // The machines. Every machine here is an original design: its own name, theme and art,
 // built on the same kinds of mechanics that are popular in Australian pubs/clubs and in Vegas.
 //
+// Jackpots: seed = what each was tuned at, in multiples of the bet. cr / usd = its real amount, the way the
+// Lightning Link and Dragon Link family show them: MINI 1,000 credits and MINOR 5,000 credits (so $10 and $50 at 1c,
+// $20 and $100 at 2c), MAJOR from $500 and GRAND from $10,000 (both grow by `rate` × each bet). See jackpotCtx().
 // Pays are in credits for a 1-credit line bet (betCredits = credits in one total bet), the way real
 // paytables are written. Feature prize values and jackpots are in multiples of the total bet.
 // tools/simulate.mjs plays millions of spins per machine and writes tuning.js so that each machine
@@ -55,7 +58,7 @@ export const MACHINES = [
       values: [[0.5, 22], [1, 24], [1.5, 14], [2, 12], [2.5, 8], [3, 6], [4, 4], [5, 4], [8, 2], [10, 1.5], [15, 0.6],
         ['mini', 2], ['minor', 0.6], ['major', 0.08]],
     }],
-    jackpots: { grand: { seed: 1000, rate: 0.002 }, major: { seed: 100, rate: 0.004 }, minor: { seed: 25 }, mini: { seed: 10 } },
+    jackpots: { grand: { usd: 10000, seed: 1000, rate: 0.002 }, major: { usd: 500, seed: 100, rate: 0.004 }, minor: { cr: 5000, seed: 25 }, mini: { cr: 1000, seed: 10 } },
   },
   {
     id: 'koi', family: 'link', name: 'Golden Koi', icon: '🎏',
@@ -88,7 +91,7 @@ export const MACHINES = [
       },
       { type: 'freespins', sym: 'S', awards: { 3: 6 }, retrig: false, strips: 'free', note: 'More gold coins land during free games' },
     ],
-    jackpots: { grand: { seed: 2000, rate: 0.002 }, major: { seed: 250, rate: 0.004 }, minor: { seed: 50 }, mini: { seed: 15 } },
+    jackpots: { grand: { usd: 10000, seed: 2000, rate: 0.002 }, major: { usd: 500, seed: 250, rate: 0.004 }, minor: { cr: 5000, seed: 50 }, mini: { cr: 1000, seed: 15 } },
   },
   {
     id: 'volcano', family: 'link', name: 'Volcano Cash', icon: '🌋',
@@ -114,7 +117,7 @@ export const MACHINES = [
       type: 'holdspin', sym: 'O', trigger: 6, spins: 3, pLand: 0.06, decay: 0.9,
       values: [[0.25, 15], [0.5, 25], [1, 25], [1.5, 12], [2, 10], [3, 6], [5, 3], [10, 1], ['mini', 1.5], ['minor', 0.4], ['major', 0.05]],
     }],
-    jackpots: { grand: { seed: 500, rate: 0.002 }, major: { seed: 75, rate: 0.003 }, minor: { seed: 20 }, mini: { seed: 5 } },
+    jackpots: { grand: { usd: 10000, seed: 500, rate: 0.002 }, major: { usd: 500, seed: 75, rate: 0.003 }, minor: { cr: 5000, seed: 20 }, mini: { cr: 1000, seed: 5 } },
   },
 
   // ───────────────────────────── AUSSIE COLLECT ─────────────────────────────
@@ -148,7 +151,7 @@ export const MACHINES = [
       },
       { type: 'freespins', sym: 'S', awards: { 3: 5 }, retrig: true, strips: 'free', note: 'More rhinos land, and 5 rhinos start the Rampage' },
     ],
-    jackpots: { grand: { seed: 2000, rate: 0.002 }, major: { seed: 100, rate: 0.003 }, minor: { seed: 25 }, mini: { seed: 10 } },
+    jackpots: { grand: { usd: 10000, seed: 2000, rate: 0.002 }, major: { usd: 500, seed: 100, rate: 0.003 }, minor: { cr: 5000, seed: 25 }, mini: { cr: 1000, seed: 10 } },
   },
   {
     id: 'cosmic', family: 'collect', name: 'Cosmic Collector', icon: '🪐',
@@ -182,7 +185,7 @@ export const MACHINES = [
       },
       { type: 'freespins', sym: 'S', awards: { 3: 5 }, retrig: false, strips: 'free', note: 'More stars land, and 5 stars start the Star Board' },
     ],
-    jackpots: { grand: { seed: 1500, rate: 0.002 }, maxi: { seed: 500 }, major: { seed: 150, rate: 0.003 }, minor: { seed: 30 }, mini: { seed: 10 } },
+    jackpots: { grand: { usd: 10000, seed: 1500, rate: 0.002 }, maxi: { usd: 2000, seed: 500 }, major: { usd: 500, seed: 150, rate: 0.003 }, minor: { cr: 5000, seed: 30 }, mini: { cr: 1000, seed: 10 } },
   },
   {
     id: 'kraken', family: 'collect', name: 'Kraken Cash Zone', icon: '🐙',
@@ -221,7 +224,7 @@ export const MACHINES = [
       { type: 'match3', p: 0.0015, odds: [['mini', 62], ['minor', 28], ['major', 8.5], ['grand', 1.5]] },
       { type: 'freespins', sym: 'S', awards: { 3: 8 }, retrig: false, strips: 'free', note: 'The Kraken shows up far more often' },
     ],
-    jackpots: { grand: { seed: 1500, rate: 0.002 }, major: { seed: 200, rate: 0.003 }, minor: { seed: 30 }, mini: { seed: 10 } },
+    jackpots: { grand: { usd: 10000, seed: 1500, rate: 0.002 }, major: { usd: 500, seed: 200, rate: 0.003 }, minor: { cr: 5000, seed: 30 }, mini: { cr: 1000, seed: 10 } },
   },
 
   // ───────────────────────────── WAYS & FREE GAMES ─────────────────────────────
@@ -356,7 +359,7 @@ export const MACHINES = [
       segs: [[25, 10], [50, 6], [30, 10], [100, 3], [40, 9], [75, 4], [35, 10], [250, 1], [45, 8], [60, 6],
         [150, 2], [55, 7], ['major', 0.5], [65, 6], [80, 4], [500, 0.4], [70, 5], [200, 1.5], [90, 3], ['grand', 0.06]],
     }],
-    jackpots: { grand: { seed: 1000, rate: 0.002 }, major: { seed: 200, rate: 0.003 } },
+    jackpots: { grand: { usd: 10000, seed: 1000, rate: 0.002 }, major: { usd: 500, seed: 200, rate: 0.003 } },
   },
   {
     id: 'carnival', family: 'wheel', name: 'Carnival Wheel', icon: '🎪',
@@ -386,7 +389,7 @@ export const MACHINES = [
       outer: [[50, 10], [75, 8], [100, 6], ['major', 2.5], [150, 4], [60, 9], [200, 3], ['grand', 0.25], [80, 7], [250, 2], [120, 5], [500, 0.8]],
       fs: { mult: 2, retrig: false },
     }],
-    jackpots: { grand: { seed: 1000, rate: 0.002 }, major: { seed: 100, rate: 0.003 }, minor: { seed: 25 }, mini: { seed: 10 } },
+    jackpots: { grand: { usd: 10000, seed: 1000, rate: 0.002 }, major: { usd: 500, seed: 100, rate: 0.003 }, minor: { cr: 5000, seed: 25 }, mini: { cr: 1000, seed: 10 } },
   },
 
   // ───────────────────────────── CLASSIC VEGAS ─────────────────────────────

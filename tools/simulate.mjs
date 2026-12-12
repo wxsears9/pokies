@@ -2,6 +2,8 @@
 //   node tools/simulate.mjs                 check every machine with the current tuning
 //   node tools/simulate.mjs --tune          re-tune every machine and rewrite app/js/engine/tuning.js
 //   options: --spins=2000000  --only=opal,koi
+//            --bet=1:10   play at a real bet (denomination in cents : credits per line), with the jackpots at their
+//                         real amounts for that bet, to check the return holds at any bet
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -15,6 +17,7 @@ if (isMainThread) {
   const N = Number(arg('spins', 2_000_000));
   const only = arg('only', null)?.split(',');
   const mode = process.argv.includes('--tune') ? 'tune' : 'check';
+  const bet = arg('bet', null)?.split(':').map(Number) || null;
   const { MACHINES, TUNING } = await import(ENGINE);
   const ids = MACHINES.map((m) => m.id).filter((id) => !only || only.includes(id));
   const results = {};
@@ -27,7 +30,7 @@ if (isMainThread) {
       while (active < poolSize && i < ids.length) {
         const id = ids[i++];
         active++;
-        const w = new Worker(new URL(import.meta.url), { workerData: { id, N, mode } });
+        const w = new Worker(new URL(import.meta.url), { workerData: { id, N, mode, bet } });
         w.on('message', (r) => { results[id] = r; });
         w.on('error', (e) => console.error(id, e));
         w.on('exit', () => { active--; next(); });
@@ -42,7 +45,7 @@ if (isMainThread) {
     const r = results[id];
     if (!r) { console.log(id, 'FAILED'); continue; }
     const feats = Object.entries(r.feats).map(([k, v]) => `${k} ${v}`).join(', ');
-    console.log(`${id.padEnd(9)} ${pct(r.target)} ${pct(r.rtp)} ${pct(r.P)} ${pct(r.F)} ${pct(r.J)} ${pct(r.hit)} ${r.sd.toFixed(1).padStart(5)} ${r.max.toFixed(0).padStart(6)}x  ${feats}${r.note ? '  ' + r.note : ''}`);
+    console.log(`${id.padEnd(9)} ${pct(r.target)} ${pct(r.rtp)} ${r.exGrand != null ? "ex-grand " + pct(r.exGrand) : ""} ${pct(r.P)} ${pct(r.F)} ${pct(r.J)} ${pct(r.hit)} ${r.sd.toFixed(1).padStart(5)} ${r.max.toFixed(0).padStart(6)}x  ${feats}${r.note ? '  ' + r.note : ''}`);
   }
   if (mode === 'tune') {
     const out = { ...TUNING };
@@ -55,7 +58,7 @@ if (isMainThread) {
     console.log('\nWrote app/js/engine/tuning.js');
   }
 } else {
-  const { id, N, mode } = workerData;
+  const { id, N, mode, bet } = workerData;
   const E = await import(ENGINE);
   const { seededRng, hashSeed } = await import(RNG);
   const def = E.MACHINES.find((m) => m.id === id);
@@ -64,7 +67,9 @@ if (isMainThread) {
   const run = (tune, seed, n) => {
     const m = E.getMachine(id, tune);
     const rng = seededRng(seed);
-    const ctx = { rng, jp: E.seedJackpots(m) };
+    const ctx = bet && Object.keys(def.jackpots).length
+      ? { rng, ...E.jackpotCtx(m, bet[0], def.betCredits * bet[1] * bet[0]) }
+      : { rng, jp: E.seedJackpots(m) };
     let P = 0, F = 0, J = 0, T = 0, hits = 0, sq = 0, max = 0;
     const counts = {}, opt = {}, fw = {}, jc = {};
     const nOpts = m.byType.freespins?.choice?.length || 0;
@@ -88,10 +93,11 @@ if (isMainThread) {
     const mean = T / n;
     const feats = Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Math.round(n / v)]));
     const avg = Object.entries(fw).map(([k, [s, c]]) => `${k} avg ${(s / c).toFixed(1)}x`).join(', ');
-    const jps = Object.entries(jc).map(([k, c]) => `${k} 1/${Math.round(n / c)}`).join(' ');
+    const jps = Object.entries(jc).map(([k, c]) => `${k} 1/${Math.round(n / c)} (${(c * ctx.jp[k] / n * 100).toFixed(2)}%)`).join(' ');
+    const exGrand = mean - (jc.grand || 0) * (ctx.jp.grand || 0) / n;
     let note = (avg ? ' | ' + avg : '') + (jps ? ' | jp ' + jps : '');
     note += Object.keys(opt).length ? ' | options avg: ' + Object.entries(opt).map(([k, [s, c]]) => `${k}:${(s / c).toFixed(1)}x`).join(' ') : '';
-    return { P: P / n, F: F / n, J: J / n, rtp: mean, hit: hits / n, sd: Math.sqrt(sq / n - mean * mean), max, feats, note };
+    return { exGrand, P: P / n, F: F / n, J: J / n, rtp: mean, hit: hits / n, sd: Math.sqrt(sq / n - mean * mean), max, feats, note };
   };
 
   // Classic reels with no features: every reel-stop combination can be counted exactly, so no sampling noise.

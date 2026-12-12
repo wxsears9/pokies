@@ -414,12 +414,17 @@ table.st a { text-decoration: none; font-weight: 700; }
 .gamblefx.glose { box-shadow: inset 0 0 60px #ff000077; }
 .gb-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 640px; }
 .gb-top h3 { margin: 0; font-size: clamp(20px, 4.5vw, 32px); font-weight: 900; letter-spacing: 3px; color: #ffe14d; text-shadow: 0 2px 0 #000, 0 0 14px #ffe14d88; }
-.gb-hist { display: flex; align-items: center; gap: 6px; }
-.gb-hist small { font-size: 10px; letter-spacing: 1px; opacity: .65; }
-.gb-hist span { display: flex; gap: 3px; }
-.gb-hist i, .gb-hist em {
-  font-style: normal; font-weight: 900; font-size: 12px; background: #fff; border-radius: 4px; padding: 2px 4px; min-width: 26px; text-align: center;
+.gb-hist {
+  display: flex; align-items: center; gap: 10px; width: 100%; max-width: 640px; padding: 7px 12px;
+  border-radius: 12px; background: #0006; border: 1px solid #ffffff1f;
 }
+.gb-hist small { font-size: 10px; letter-spacing: 1px; opacity: .65; flex: none; }
+.gb-hist span { display: flex; gap: 5px; overflow: hidden; }
+.gb-hist i, .gb-hist em {
+  font-style: normal; font-weight: 900; font-size: 13px; background: #fff; border-radius: 5px; padding: 3px 5px; min-width: 30px; text-align: center; flex: none;
+}
+.gb-hist i.new { animation: histin .45s cubic-bezier(.2, 1.4, .4, 1); box-shadow: 0 0 0 2px #ffe14d, 0 0 12px #ffe14d; }
+@keyframes histin { from { transform: translateX(-14px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 .gb-hist em { background: none; color: #fff8; font-weight: 600; }
 .gb-hist i.red, .gface.red { color: #d3122a; }
 .gb-hist i.blk, .gface.blk { color: #111; }

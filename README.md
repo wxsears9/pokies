@@ -18,7 +18,12 @@ Free-play pokies (slot machines) for fun — no real money. An installable web a
 
 **Betting works like an Australian pokie:** pick a denomination (1c to $2), how many lines to play, and the credits bet
 per line (ways games bet ×1 to ×10 instead). The total is capped at $10 a spin. Playing fewer lines wins less often but
-pays the same per line, so the return doesn't change. Balance, stats and the growing Major/Grand jackpots are saved on the device.
+pays the same per line, so the return doesn't change.
+
+**Jackpot games** play every line and bet ×1 to ×10 at 1c, 2c or 5c, like Lightning Link and Dragon Link. Their jackpots
+are real amounts: MINI 1,000 credits and MINOR 5,000 credits (so $10 and $50 at 1c, $20 and $100 at 2c, $50 and $250 at
+5c), MAJOR from $500 and GRAND from $10,000, both growing with every bet. A bigger bet makes jackpots land more often,
+as on Mo' Mummy, so each machine's return stays the same at any bet (checked with `tools/simulate.mjs --bet=1:10`). Balance, stats and the growing Major/Grand jackpots are saved on the device.
 
 **Settings** (⚙︎): a spin-speed slider from 0.25× to 4× (reels, win counts, bonuses), a choice of two looks
 (pub cabinet or modern), and sound. Symbols are original SVG artwork drawn in `app/js/art.js`.
