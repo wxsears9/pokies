@@ -20,19 +20,26 @@ Free-play pokies (slot machines) for fun — no real money. An installable web a
 per line (ways games bet ×1 to ×10 instead). The total is capped at $10 a spin. Playing fewer lines wins less often but
 pays the same per line, so the return doesn't change.
 
-**Jackpot games** play every line and bet ×1 to ×10 at 1c, 2c or 5c, like Lightning Link and Dragon Link. Their jackpots
+**Jackpot games** use the same panel (lines and bet per line) at 1c, 2c or 5c. Their jackpots
 are real amounts: MINI 1,000 credits and MINOR 5,000 credits (so $10 and $50 at 1c, $20 and $100 at 2c, $50 and $250 at
 5c), MAJOR from $500 and GRAND from $10,000, both growing with every bet. A bigger bet makes jackpots land more often,
 as on Mo' Mummy, so each machine's return stays the same at any bet (checked with `tools/simulate.mjs --bet=1:10`). Balance, stats and the growing Major/Grand jackpots are saved on the device.
 
 **Settings** (⚙︎): a spin-speed slider from 0.25× to 4× (reels, win counts, bonuses), a choice of two looks
-(pub cabinet or modern), and sound. Symbols are original SVG artwork drawn in `app/js/art.js`.
+(pub cabinet or modern), lobby lights and motion, and sound. Symbols are original SVG artwork drawn in `app/js/art.js`.
+
+**Lobby:** a bright gaming-room look: a gold bulb-lettered sign, a linked jackpot sign with LED meters, and each machine
+as a little cabinet with a bulb-lit topper. Turned sideways (or on a computer) the lobby stands on a stage with velvet
+curtains, footlights, spotlights and a showgirl on each side (original artwork in `app/img`, generated for this app).
+The twinkling, chasing bulbs and spotlights stop when Lights & motion is off, or when the device asks for less motion.
+The fonts (Lilita One, Doto, Barlow Condensed; SIL Open Font License) are bundled in `app/fonts` so it works offline.
 
 The multi-line machines pay something on about 32–38% of spins, in line with research on Australian pokies
 (roughly a third of spins, many of them less than the bet). The 3-reel Vegas machines pay on 13–16%, like the real ones.
 
 **Gamble:** after any win, guess the next card's colour to double it or its suit for 4×, up to 5 times in a row
-(gamble limit $5,000). It's a fair guess, so it doesn't change any machine's return.
+(gamble limit $5,000). It's a fair guess, so it doesn't change any machine's return. The screen is laid out like the
+club machines: suit and colour buttons on each side, the card in the middle, and the last 5 cards, shown by suit only.
 
 ## Install
 

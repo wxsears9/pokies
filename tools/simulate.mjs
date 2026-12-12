@@ -2,7 +2,7 @@
 //   node tools/simulate.mjs                 check every machine with the current tuning
 //   node tools/simulate.mjs --tune          re-tune every machine and rewrite app/js/engine/tuning.js
 //   options: --spins=2000000  --only=opal,koi
-//            --bet=1:10   play at a real bet (denomination in cents : credits per line), with the jackpots at their
+//            --bet=1:10   play at a real bet (denomination in cents : credits per line [: lines played]), with the jackpots at their
 //                         real amounts for that bet, to check the return holds at any bet
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
@@ -68,7 +68,7 @@ if (isMainThread) {
     const m = E.getMachine(id, tune);
     const rng = seededRng(seed);
     const ctx = bet && Object.keys(def.jackpots).length
-      ? { rng, ...E.jackpotCtx(m, bet[0], def.betCredits * bet[1] * bet[0]) }
+      ? { rng, lines: bet[2], ...E.jackpotCtx(m, bet[0], (bet[2] && def.pay.lines > 1 ? bet[2] : def.betCredits) * bet[1] * bet[0]) }
       : { rng, jp: E.seedJackpots(m) };
     let P = 0, F = 0, J = 0, T = 0, hits = 0, sq = 0, max = 0;
     const counts = {}, opt = {}, fw = {}, jc = {};
