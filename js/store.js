@@ -29,7 +29,7 @@ export const store = {
   save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* storage full or private mode */ } },
   // Per machine: denomination (cents), lines played, credits bet per line, jackpot levels, gamble history.
   machine(id) {
-    const ms = (S.machines[id] ??= { jp: {} });
+    const ms = (S.machines[id] ??= { jpc: {} });
     if (ms.bet != null && ms.denom == null) { ms.oldTotal = Math.round(OLD_BETS[ms.bet] * 100); delete ms.bet; }
     return ms;
   },

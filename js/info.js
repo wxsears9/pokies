@@ -35,7 +35,7 @@ export function openInfo(v) {
   const m = v.m, d = m.def, bet = v.betCents, t = TUNING[d.id] || {};
   const money = (u) => fmt(Math.round(u * bet));
   const L = v.ms.lines || d.pay.lines;
-  const way = d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : d.pay.lines > 1 ? `${L} of ${d.pay.lines} lines` : '1 line';
+  const way = d.pay.type === 'ways' ? (d.rows === 4 ? '1024 ways' : '243 ways') : v.opts.mult ? `All ${d.pay.lines} lines` : d.pay.lines > 1 ? `${L} of ${d.pay.lines} lines` : '1 line';
   const feats = d.features;
   const freq = (type) => (t.freq?.[type] ? ` <i class="freq">About 1 in ${t.freq[type]} spins.</i>` : '');
 
@@ -64,8 +64,10 @@ export function openInfo(v) {
   }
 
   const jps = JP_ORDER.filter((k) => d.jackpots[k]);
-  const jpUnits = v.jpUnits();
-  const jpHtml = jps.length ? `<h4>Jackpots</h4><table class="pt">${jps.map((k) => `<tr><td><b class="jpname jp-${k}">${JP_LABEL[k]}</b></td><td>${fmt(v.money(jpUnits[k]))}</td><td class="note">${d.jackpots[k].rate ? 'grows with every bet' : `${d.jackpots[k].seed}× your bet`}</td></tr>`).join('')}</table>` : '';
+  const jc = v.jpCtx();
+  const jpNote = (j) => j.cr ? `${j.cr.toLocaleString()} credits: set by the denomination` : j.rate ? `starts at ${fmt(j.usd * 100)}, grows with every bet` : 'fixed amount';
+  const jpHtml = jps.length ? `<h4>Jackpots</h4><table class="pt">${jps.map((k) => `<tr><td><b class="jpname jp-${k}">${JP_LABEL[k]}</b></td><td>${fmt(Math.round(jc.cents[k]))}</td><td class="note">${jpNote(d.jackpots[k])}</td></tr>`).join('')}</table>
+    <p class="note">${d.jackpots.mini ? `Like the link games in Australian pubs, the MINI and MINOR follow the denomination: 1,000 and 5,000 credits, so $10 and $50 at 1c, $20 and $100 at 2c, $50 and $250 at 5c. The bigger jackpots are dollar amounts. ` : 'The jackpots are dollar amounts. '}Your bet changes the chances instead: the more you bet, the more often jackpots land (a jackpot worth fewer of your bets turns up more often), so the return to player is the same at any bet.${d.jackpots.mini ? ` At your bet of ${fmt(v.betCents)}, the MINI is worth ${+jc.jp.mini.toFixed(1)}× your bet.` : ''}</p>` : '';
 
   const modal = document.createElement('div');
   modal.className = 'modal';

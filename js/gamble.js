@@ -35,7 +35,7 @@ export async function runGamble(v, cents) {
   const ch = Math.round(Math.max(78, Math.min(H * 0.4, W * 0.4, 200)));
   lay.style.setProperty('--ch', `${ch}px`);
   lay.innerHTML = `
-    <div class="gb-top"><h3>GAMBLE</h3><div class="gb-hist"><small>HISTORY</small><span></span></div></div>
+    <div class="gb-top"><h3>GAMBLE</h3></div>
     <div class="gb-mid">
       <div class="gb-side"><small>GAMBLE AMOUNT</small><b class="gb-amt"></b><small>GAMBLES LEFT</small><b class="gb-left"></b></div>
       <div class="gcard"><div class="gc-in"><div class="gback"><span>${v.m.def.icon}</span></div><div class="gfront"></div></div></div>
@@ -46,7 +46,8 @@ export async function runGamble(v, cents) {
       <div class="gb-suits">${Object.entries(SUITS).map(([k, su]) => `<button data-pick="${k}" class="${su.red ? 'red' : 'blk'}" aria-label="${k}">${su.s}</button>`).join('')}</div>
       <button class="gb-black" data-pick="black">BLACK</button>
     </div>
-    <div class="gb-foot"><p class="gb-msg">Pick a colour to double your win, or a suit for 4×</p><button class="gb-take">TAKE WIN</button></div>`;
+    <div class="gb-foot"><p class="gb-msg">Pick a colour to double your win, or a suit for 4×</p><button class="gb-take">TAKE WIN</button></div>
+    <div class="gb-hist"><small>HISTORY</small><span></span></div>`;
   v.stage.appendChild(lay);
   const q = (s) => lay.querySelector(s);
   const card = q('.gcard'), msg = q('.gb-msg'), takeBtn = q('.gb-take');
@@ -57,8 +58,13 @@ export async function runGamble(v, cents) {
     q('.gb-left').textContent = left;
     q('.gb-c').textContent = amt * 2 <= GAMBLE_LIMIT ? fmt(amt * 2) : '—';
     q('.gb-s').textContent = amt * 4 <= GAMBLE_LIMIT ? fmt(amt * 4) : 'over limit';
-    q('.gb-hist span').innerHTML = hist.map(miniHTML).join('') || '<em>none yet</em>';
   };
+  // The last cards drawn, newest first. It updates the moment each card is turned over.
+  const showHist = (fresh) => {
+    q('.gb-hist span').innerHTML = hist.map(miniHTML).join('') || '<em>none yet</em>';
+    if (fresh) q('.gb-hist span > i')?.classList.add('new');
+  };
+  showHist(false);
   const enable = (on) => {
     for (const b of picks) b.disabled = !on || (b.dataset.pick.length === 1 && amt * 4 > GAMBLE_LIMIT);
     takeBtn.disabled = !on;
@@ -97,7 +103,7 @@ export async function runGamble(v, cents) {
       st.gambles++;
       st.best = Math.max(st.best, next);
       hist.unshift(id);
-      hist.splice(5);
+      hist.splice(8);
       store.save();
       amt = next;
       left--;
@@ -107,6 +113,7 @@ export async function runGamble(v, cents) {
       card.classList.remove('wait');
       q('.gfront').innerHTML = cardHTML(id);
       card.classList.add('up');
+      showHist(true);
       await v.wait(480);
       v.updateBalance();
       v.setWin(amt);

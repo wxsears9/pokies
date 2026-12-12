@@ -1,8 +1,8 @@
 // One machine on screen: reels, spinning, wins, bet and the controls.
-import { getMachine, playSpin, resolveChoice, allFeatures, TUNING } from './engine/engine.js';
+import { getMachine, playSpin, resolveChoice, allFeatures, jackpotCtx, TUNING } from './engine/engine.js';
 import { cryptoRng } from './engine/rng.js';
 import { store, fmt } from './store.js';
-import { betOptions, normalise, fit, fits, totalCents, credits, DENOMS, CPL, denomLabel } from './bet.js';
+import { betOptions, normalise, fit, fits, totalCents, credits, CPL, denomLabel } from './bet.js';
 import { buildSprite } from './art.js';
 import { openSettings } from './settings.js';
 import { sfx, unlock } from './audio.js';
@@ -37,7 +37,7 @@ export class MachineView {
   get unit() { const d = this.m.def; return d.pay.type === 'ways' ? this.m.unit : this.m.tune.pay / (this.ms.lines || d.pay.lines); }
   get betLabel() {
     const d = this.m.def, o = this.opts, c = this.ms.cpl;
-    if (o.lines) return `${this.ms.lines} line${this.ms.lines > 1 ? 's' : ''} × ${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}`;
+    if (o.lines || o.mult) { const n = o.lines ? this.ms.lines : d.pay.lines; return `${n} line${n > 1 ? 's' : ''} × ${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}`; }
     if (o.ways) return `${this.credits} credits × ${denomLabel(this.ms.denom)}`;
     return `${c} credit${c > 1 ? 's' : ''} × ${denomLabel(this.ms.denom)}${d.pay.lines > 1 ? ` on ${d.pay.lines} lines` : ''}`;
   }
@@ -46,11 +46,10 @@ export class MachineView {
   money(u) { return Math.round(u * this.betCents); }
   wait(ms) { return new Promise((r) => setTimeout(r, ms / (this.speed * this.pace))); }
 
-  jpUnits() {
-    const out = {};
-    for (const [k, j] of Object.entries(this.m.def.jackpots)) out[k] = j.rate ? this.ms.jp[k] ?? j.seed : j.seed;
-    return out;
-  }
+  // Jackpots at their real amounts for this bet (see jackpotCtx in the engine): jp in units of the bet for the
+  // engine, cents for the display.
+  jpCtx() { return jackpotCtx(this.m, this.ms.denom, this.betCents, this.ms.jpc ??= {}); }
+  spinCtx() { return { rng: this.rng, ...this.jpCtx(), lines: this.opts.lines ? this.ms.lines : undefined }; }
 
   // ───────── build ─────────
   mount(root) {
@@ -115,7 +114,7 @@ export class MachineView {
     this.stage.addEventListener('pointerdown', () => { if (this.busy) { this.speed = 4; this.slam(); } });
 
     // starting screen: an ordinary random spin, with no wins counted
-    const first = playSpin(m, { rng: this.rng, jp: this.jpUnits(), lines: this.ms.lines });
+    const first = playSpin(m, this.spinCtx());
     this.cur = { grid: first.grid, vals: first.vals };
     this.layout();
     this.renderGrid(first.grid, first.vals);
@@ -198,15 +197,17 @@ export class MachineView {
     this.updateJackpots();
     if (!this.busy && this.cur) this.renderGrid(this.cur.grid, this.cur.vals, this.cur.wm, this.cur.spinMult);
   }
-  updateJackpots(units = this.jpUnits()) {
-    for (const el of this.el.querySelectorAll('[data-jp]')) el.textContent = fmt(this.money(units[el.dataset.jp]));
+  updateJackpots() {
+    const { cents } = this.jpCtx();
+    for (const el of this.el.querySelectorAll('[data-jp]')) el.textContent = fmt(Math.round(cents[el.dataset.jp]));
   }
   // The bet deck: lines buttons (line games), bet buttons (credits per line, or a multiplier on ways games)
   deckHTML() {
     const o = this.opts;
     const lines = o.lines ? `<div class="drow drow-l"><span class="dlabel">PLAY</span>${o.lines.map((n) => `<button data-lines="${n}"><b>${n}</b><small>${n > 1 ? 'LINES' : 'LINE'}</small></button>`).join('')}</div>` : '';
-    const lab = o.lines ? 'BET / LINE' : o.ways ? 'BET' : 'CREDITS';
-    const bets = `<div class="drow drow-c"><span class="dlabel">${lab}</span>${o.cpl.map((c) => `<button data-cpl="${c}"><b>${o.ways ? '×' + c : c}</b><small>${o.ways ? `${o.base * c} CR` : c > 1 ? 'CREDITS' : 'CREDIT'}</small></button>`).join('')}</div>`;
+    const x = o.ways || o.mult;
+    const lab = o.lines ? 'BET / LINE' : x ? 'BET' : 'CREDITS';
+    const bets = `<div class="drow drow-c"><span class="dlabel">${lab}</span>${o.cpl.map((c) => `<button data-cpl="${c}"><b>${x ? '×' + c : c}</b><small>${x ? `${o.base * c} CR` : c > 1 ? 'CREDITS' : 'CREDIT'}</small></button>`).join('')}</div>`;
     return `<div class="deck${o.lines ? ' two' : ''}">${lines}${bets}</div>`;
   }
   setBet(change, keep) {
@@ -223,7 +224,7 @@ export class MachineView {
   }
   stepBet(what, dir, wrap) {
     if (this.busy) return;
-    const list = what === 'denom' ? DENOMS : what === 'cpl' ? CPL : this.opts.lines;
+    const list = what === 'denom' ? this.opts.denoms : what === 'cpl' ? CPL : this.opts.lines;
     if (!list) return;
     let i = list.indexOf(this.ms[what]) + dir;
     if (wrap) i = (i + list.length) % list.length;
@@ -238,7 +239,7 @@ export class MachineView {
     if (old) { old.remove(); return; }
     const pop = document.createElement('div');
     pop.className = 'denoms';
-    pop.innerHTML = `<small>DENOMINATION · 1 credit =</small><div>${DENOMS.map((c) => `<button data-d="${c}" class="${c === this.ms.denom ? 'on' : ''}">${denomLabel(c)}</button>`).join('')}</div>`;
+    pop.innerHTML = `<small>DENOMINATION · 1 credit =</small><div>${this.opts.denoms.map((c) => `<button data-d="${c}" class="${c === this.ms.denom ? 'on' : ''}">${denomLabel(c)}</button>`).join('')}</div>`;
     this.el.appendChild(pop);
     pop.addEventListener('click', (e) => {
       const b = e.target.closest('[data-d]');
@@ -499,14 +500,16 @@ export class MachineView {
     store.balance -= bet;
     const st = store.stat(this.id);
     st.spins++; st.bet += bet; st.last = Date.now();
-    for (const [k, j] of Object.entries(d.jackpots)) if (j.rate) this.ms.jp[k] = (this.ms.jp[k] ?? j.seed) + j.rate;
+    // progressive jackpots grow by a small share of every bet (rate × the bet)
+    const jpc = (this.ms.jpc ??= {});
+    for (const [k, j] of Object.entries(d.jackpots)) if (j.rate) jpc[k] = (jpc[k] ?? j.usd * 100) + j.rate * bet;
     store.save();
     this.updateBalance();
     this.setWin(0);
     this.say('Good luck!');
     sfx.spin();
 
-    const ctx = { rng: this.rng, jp: this.jpUnits(), lines: this.ms.lines };
+    const ctx = this.spinCtx();
     let res = playSpin(this.m, ctx);
     // Testing aid on this computer's preview only: ?force=holdspin keeps spinning until that feature comes up.
     const want = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('force');
@@ -537,7 +540,7 @@ export class MachineView {
 
     // settle up
     const jpsWon = [...res.jps, ...(extraFs?.jps || [])];
-    for (const k of jpsWon) if (d.jackpots[k]?.rate) this.ms.jp[k] = d.jackpots[k].seed;
+    for (const k of jpsWon) if (d.jackpots[k]?.rate) this.ms.jpc[k] = d.jackpots[k].usd * 100;
     const featCount = allFeatures(res).length + (extraFs ? 1 + allFeatures({ feats: extraFs.spins.flatMap((s) => s.feats) }).length : 0);
     store.balance += won;
     st.won += won;

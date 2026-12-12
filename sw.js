@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever app files change so installed copies pick up the update.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `pokies-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
