@@ -872,3 +872,12 @@ table.pt td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums
   .ctrls { padding: 4px 8px; }
 }
 [hidden] { display: none !important; }
+
+/* Hand-painted symbol tiles (img/sym, listed in PAINTED in js/sym.js) */
+.sym.painted { width: 97%; height: 97%; }
+.sym.painted > img.paint {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 12%;
+  filter: drop-shadow(0 calc(var(--cell) * .02) calc(var(--cell) * .03) #0009); user-select: none; -webkit-user-drag: none;
+}
+.sym.painted.k-scatter > img.paint, .sym.painted.k-bonus > img.paint { filter: drop-shadow(0 0 calc(var(--cell) * .06) color-mix(in srgb, var(--accent) 80%, transparent)); }
+.mach.classic .sym.painted { width: 92%; height: 92%; }
