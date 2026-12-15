@@ -26,7 +26,11 @@ are real amounts: MINI 1,000 credits and MINOR 5,000 credits (so $10 and $50 at 
 as on Mo' Mummy, so each machine's return stays the same at any bet (checked with `tools/simulate.mjs --bet=1:10`). Balance, stats and the growing Major/Grand jackpots are saved on the device.
 
 **Settings** (⚙︎): a spin-speed slider from 0.25× to 4× (reels, win counts, bonuses), a choice of two looks
-(pub cabinet or modern), lobby lights and motion, and sound. Symbols are original SVG artwork drawn in `app/js/art.js`.
+(pub cabinet or modern), lobby lights and motion, and sound.
+
+**Symbols:** original hand-painted tiles in `app/img/sym/<machine>/<symbol>.webp`, generated for this app. Any symbol
+without a tile falls back to the SVG artwork in `app/js/art.js`. After adding or removing tiles, run
+`node tools/sync-painted.mjs` to update the tile list in `app/js/sym.js` and the offline cache in `app/sw.js`.
 
 **Lobby:** a bright gaming-room look: a gold bulb-lettered sign, a linked jackpot sign with LED meters, and each machine
 as a little cabinet with a bulb-lit topper. Turned sideways (or on a computer) the lobby stands on a stage with velvet
