@@ -33,8 +33,9 @@ export const FAMILIES = [
 
 export const MACHINES = [
   // ───────────────────────────── HOLD & SPIN ─────────────────────────────
+  // like = the well-known machine each one plays like (names, themes and art here are original)
   {
-    id: 'opal', family: 'link', name: 'Thunder Opal', icon: '⚡',
+    id: 'opal', family: 'link', name: 'Thunder Opal', icon: '⚡', like: 'Lightning Link',
     tagline: '6 opals start the Hold & Spin. 3 respins, reset with every new opal.',
     theme: { bg1: '#140b33', bg2: '#3b1a78', accent: '#5ef0ff', accent2: '#c77dff', frame: '#7c5cff' },
     rtp: 0.900, vol: 4, featShare: 0.48,
@@ -61,7 +62,7 @@ export const MACHINES = [
     jackpots: { grand: { usd: 10000, seed: 1000, rate: 0.002 }, major: { usd: 500, seed: 100, rate: 0.004 }, minor: { cr: 5000, seed: 25 }, mini: { cr: 1000, seed: 10 } },
   },
   {
-    id: 'koi', family: 'link', name: 'Golden Koi', icon: '🎏',
+    id: 'koi', family: 'link', name: 'Golden Koi', icon: '🎏', like: 'Dragon Link',
     tagline: '50 lines. Gold coins lock in place, and a Golden Koi doubles every coin.',
     theme: { bg1: '#3a0606', bg2: '#8a1010', accent: '#ffd166', accent2: '#ff7b54', frame: '#e0a526' },
     rtp: 0.886, vol: 5, featShare: 0.46,
@@ -94,7 +95,7 @@ export const MACHINES = [
     jackpots: { grand: { usd: 10000, seed: 2000, rate: 0.002 }, major: { usd: 500, seed: 250, rate: 0.004 }, minor: { cr: 5000, seed: 50 }, mini: { cr: 1000, seed: 15 } },
   },
   {
-    id: 'volcano', family: 'link', name: 'Volcano Cash', icon: '🌋',
+    id: 'volcano', family: 'link', name: 'Volcano Cash', icon: '🌋', like: 'Lightning Link',
     tagline: '5×4 reels, 40 lines. Lava balls lock on. Fill all 20 for the Grand.',
     theme: { bg1: '#1a0a00', bg2: '#6b1d00', accent: '#ffb703', accent2: '#ff4d00', frame: '#ff7b00' },
     rtp: 0.921, vol: 3, featShare: 0.40,
@@ -122,7 +123,7 @@ export const MACHINES = [
 
   // ───────────────────────────── AUSSIE COLLECT ─────────────────────────────
   {
-    id: 'rhino', family: 'collect', name: 'Rhino Rampage', icon: '🦏',
+    id: 'rhino', family: 'collect', name: 'Rhino Rampage', icon: '🦏', like: 'Bull Rush',
     tagline: '6 rhinos start the Rampage. Every new rhino collects every prize on screen.',
     theme: { bg1: '#1d1205', bg2: '#6b4a12', accent: '#ffd23f', accent2: '#ee6c4d', frame: '#c9a227' },
     rtp: 0.880, vol: 5, featShare: 0.50,
@@ -154,7 +155,7 @@ export const MACHINES = [
     jackpots: { grand: { usd: 10000, seed: 2000, rate: 0.002 }, major: { usd: 500, seed: 100, rate: 0.003 }, minor: { cr: 5000, seed: 25 }, mini: { cr: 1000, seed: 10 } },
   },
   {
-    id: 'cosmic', family: 'collect', name: 'Cosmic Collector', icon: '🪐',
+    id: 'cosmic', family: 'collect', name: 'Cosmic Collector', icon: '🪐', like: 'Fortune Hearts',
     tagline: 'Stars fill a 12-spot board. Boosters multiply whole rows. Fill it for the Grand.',
     theme: { bg1: '#04061a', bg2: '#16215c', accent: '#ffe66d', accent2: '#ff5fa2', frame: '#4f6bff' },
     rtp: 0.891, vol: 5, featShare: 0.46,
@@ -188,7 +189,7 @@ export const MACHINES = [
     jackpots: { grand: { usd: 10000, seed: 1500, rate: 0.002 }, maxi: { usd: 2000, seed: 500 }, major: { usd: 500, seed: 150, rate: 0.003 }, minor: { cr: 5000, seed: 30 }, mini: { cr: 1000, seed: 10 } },
   },
   {
-    id: 'kraken', family: 'collect', name: 'Kraken Cash Zone', icon: '🐙',
+    id: 'kraken', family: 'collect', name: 'Kraken Cash Zone', icon: '🐙', like: 'Mo\' Mummy',
     tagline: 'The Kraken grabs every coin. Kraken + emerald opens the growing Cash Zone.',
     theme: { bg1: '#011f26', bg2: '#03505e', accent: '#43f5a8', accent2: '#ffcf56', frame: '#19a7a0' },
     rtp: 0.895, vol: 4, featShare: 0.44,
@@ -229,7 +230,7 @@ export const MACHINES = [
 
   // ───────────────────────────── WAYS & FREE GAMES ─────────────────────────────
   {
-    id: 'stallion', family: 'ways', name: 'Wild Stallion', icon: '🐎',
+    id: 'stallion', family: 'ways', name: 'Wild Stallion', icon: '🐎', like: 'Buffalo',
     tagline: '1024 ways. Sunset wilds become ×2 or ×3 in free games, and they multiply together.',
     theme: { bg1: '#2b0f02', bg2: '#a8430d', accent: '#ffcf70', accent2: '#ff6b35', frame: '#d9822b' },
     rtp: 0.930, vol: 4, featShare: 0,
@@ -260,7 +261,7 @@ export const MACHINES = [
     jackpots: {},
   },
   {
-    id: 'panda', family: 'ways', name: 'Lucky Panda', icon: '🐼',
+    id: 'panda', family: 'ways', name: 'Lucky Panda', icon: '🐼', like: 'Choy Sun Doa',
     tagline: '243 ways. 3 fortune cookies let you pick your free games: more spins or bigger wilds.',
     theme: { bg1: '#05200f', bg2: '#0f5a2c', accent: '#ffd700', accent2: '#ff4d4d', frame: '#2fbf71' },
     rtp: 0.912, vol: 4, featShare: 0,
@@ -298,7 +299,7 @@ export const MACHINES = [
     jackpots: {},
   },
   {
-    id: 'reef', family: 'ways', name: 'Reef Riches', icon: '🧜‍♀️',
+    id: 'reef', family: 'ways', name: 'Reef Riches', icon: '🧜‍♀️', like: 'Queen of the Nile',
     tagline: 'Classic 25-line pokie. The mermaid substitutes and doubles. 15 free games, all wins ×3.',
     theme: { bg1: '#001a33', bg2: '#004c7a', accent: '#7ae7ff', accent2: '#ffb4a2', frame: '#2b9eb3' },
     rtp: 0.913, vol: 3, featShare: 0,
@@ -328,7 +329,7 @@ export const MACHINES = [
 
   // ───────────────────────────── WHEEL BONUS ─────────────────────────────
   {
-    id: 'neon', family: 'wheel', name: 'Neon Prize Wheel', icon: '🎡',
+    id: 'neon', family: 'wheel', name: 'Neon Prize Wheel', icon: '🎡', like: 'Wheel of Fortune',
     tagline: '3-reel classic. SPIN on the third reel\'s payline spins the big wheel.',
     theme: { bg1: '#0d0221', bg2: '#2a0a52', accent: '#ff2a6d', accent2: '#05d9e8', frame: '#d1f7ff' },
     rtp: 0.910, vol: 3, featShare: 0.38,
@@ -362,7 +363,7 @@ export const MACHINES = [
     jackpots: { grand: { usd: 10000, seed: 1000, rate: 0.002 }, major: { usd: 500, seed: 200, rate: 0.003 } },
   },
   {
-    id: 'carnival', family: 'wheel', name: 'Carnival Wheel', icon: '🎪',
+    id: 'carnival', family: 'wheel', name: 'Carnival Wheel', icon: '🎪', like: 'Wheel of Fortune',
     tagline: '3 wheels on reels 2–4 spin the prize wheel: cash, free games, jackpots, or the outer wheel.',
     theme: { bg1: '#2b0016', bg2: '#7a0c3a', accent: '#ffd400', accent2: '#00e0ff', frame: '#ff4fa3' },
     rtp: 0.928, vol: 3, featShare: 0.30,
@@ -394,7 +395,7 @@ export const MACHINES = [
 
   // ───────────────────────────── CLASSIC VEGAS ─────────────────────────────
   {
-    id: 'sapphire', family: 'classic', name: 'Sapphire Sevens', icon: '💎',
+    id: 'sapphire', family: 'classic', name: 'Sapphire Sevens', icon: '💎', like: 'Double Diamond',
     tagline: '1 line. Sapphire wilds double a win, and two of them make it ×4.',
     theme: { bg1: '#030b26', bg2: '#0b2a6b', accent: '#8fd3ff', accent2: '#ff4d6d', frame: '#b8c7ff' },
     rtp: 0.920, vol: 2, featShare: 0,
@@ -424,7 +425,7 @@ export const MACHINES = [
     jackpots: {},
   },
   {
-    id: 'ruby', family: 'classic', name: 'Triple Ruby', icon: '♦️',
+    id: 'ruby', family: 'classic', name: 'Triple Ruby', icon: '♦️', like: 'Triple Diamond',
     tagline: '1 line. Ruby wilds triple a win. Two of them make it ×9.',
     theme: { bg1: '#1f0008', bg2: '#5c0016', accent: '#ff5c7a', accent2: '#ffd166', frame: '#ff8fa3' },
     rtp: 0.900, vol: 3, featShare: 0,
@@ -453,7 +454,7 @@ export const MACHINES = [
     jackpots: {},
   },
   {
-    id: 'fruit', family: 'classic', name: 'Cherry Bells', icon: '🍒',
+    id: 'fruit', family: 'classic', name: 'Cherry Bells', icon: '🍒', like: 'an old fruit machine',
     tagline: 'Old-school fruit machine. 3×3, 5 lines, lots of small wins.',
     theme: { bg1: '#1a0d00', bg2: '#5c3300', accent: '#ffe14d', accent2: '#ff3b3b', frame: '#f2b33d' },
     rtp: 0.940, vol: 1, featShare: 0,

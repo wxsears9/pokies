@@ -6,6 +6,7 @@ import { openSettings, applyLook, applyMotion } from './settings.js';
 import { sfx, unlock, setMuted } from './audio.js';
 import { MachineView } from './machine.js';
 import { VOL } from './info.js';
+import { openFeatureMode, oddsText } from './feature.js';
 
 const root = document.getElementById('app');
 let view = null;
@@ -20,7 +21,7 @@ document.addEventListener('pointerdown', unlock, { capture: true });
 function linkSign() {
   const top = (k) => Math.max(0, ...MACHINES.filter((d) => d.jackpots?.[k]).map((d) => {
     const j = d.jackpots[k];
-    return j.usd ? store.machine(d.id).jpc?.[k] ?? j.usd * 100 : j.cr;
+    return j.usd ? store.wallet().jpc(d.id)[k] ?? j.usd * 100 : j.cr;
   }));
   const plaques = [['GRAND', 'grand', '#ff5fc8', '#b0057a'], ['MAJOR', 'major', '#ffb23a', '#c25400'], ['MINOR', 'minor', '#5ec8ff', '#0a5fc4'], ['MINI', 'mini', '#7dff6b', '#149a2a']];
   return `<div class="link"><div class="link-in">${plaques.map(([n, k, c, d]) => `<div class="ljp" style="--c:${c};--d:${d}"><small>${n}</small><b>${fmt(Math.round(top(k)))}</b></div>`).join('')}</div></div>`;
@@ -28,9 +29,11 @@ function linkSign() {
 
 const muteLabel = () => (store.muted ? 'Sound off' : 'Sound on');
 function topBar(here) {
+  const fm = store.featureMode;
   return `<header class="ltop">
-    <div class="lbal"><small>CREDIT</small><b>${fmt(store.balance)}</b></div>
+    <div class="lbal"><small>${fm.on ? 'FEATURE MODE CREDIT' : 'CREDIT'}</small><b>${fmt(store.wallet().balance)}</b></div>
     <nav>
+      <button class="pill fmode${fm.on ? ' on' : ''}" aria-pressed="${fm.on}">Feature mode${fm.on ? `: ${oddsText(fm.n)}` : ''}</button>
       <button class="pill go topup" title="Add free credit">+ ${fmtShort(TOP_UP)}</button>
       ${here === 'stats' ? '<a class="pill blue" href="#/">Lobby</a>' : '<a class="pill blue" href="#/stats">Stats</a>'}
       <button class="pill mute">${muteLabel()}</button>
@@ -39,7 +42,8 @@ function topBar(here) {
   </header>`;
 }
 function wireTop() {
-  root.querySelector('.topup').onclick = () => { store.topUp(); sfx.coin(); render(); };
+  root.querySelector('.topup').onclick = () => { store.wallet().topUp(); sfx.coin(); render(); };
+  root.querySelector('.fmode').onclick = () => openFeatureMode(render);
   root.querySelector('.lgear').onclick = () => openSettings(null);
   root.querySelector('.mute').onclick = (e) => { store.muted = !store.muted; setMuted(store.muted); e.currentTarget.textContent = muteLabel(); };
 }
@@ -65,7 +69,7 @@ function lobby() {
     const dn = denomsFor(d).map(denomLabel);
     return `<a class="mcard" href="#/m/${d.id}" style="--c:${t.accent};--d:${t.bg2};--e:${t.bg1}">
       <div class="arch"><i>${d.icon}</i><em title="Return to player">${(d.rtp * 100).toFixed(1)}%</em></div>
-      <div class="glass"><h3>${d.name}</h3><p>${d.tagline}</p></div>
+      <div class="glass"><h3>${d.name} <small class="like">(like ${d.like})</small></h3><p>${d.tagline}</p></div>
       <div class="foot"><span>${play}, ${dn[0]}${dn.length > 1 ? `–${dn[dn.length - 1]}` : ''}<span class="vol" title="Volatility: ${VOL[d.vol]}">${'<i class="on"></i>'.repeat(d.vol)}${'<i></i>'.repeat(5 - d.vol)}</span></span>${g != null ? `<b title="Grand jackpot">${fmtShort(Math.round(g))}</b>` : ''}</div>
     </a>`;
   };
@@ -80,10 +84,9 @@ function lobby() {
 }
 
 function grandUnits(def) {
-  const ms = store.machine(def.id);
   const k = def.jackpots.grand ? 'grand' : null;
   if (!k) return null;
-  return ms.jpc?.[k] ?? def.jackpots[k].usd * 100;
+  return store.wallet().jpc(def.id)[k] ?? def.jackpots[k].usd * 100;
 }
 
 function stats() {
@@ -94,6 +97,7 @@ function stats() {
   root.innerHTML = hall(`${topBar('stats')}
     <main>
       <div class="sv-head"><h2>Your stats</h2></div>
+      ${store.featureMode.on ? '<p class="note">Feature mode is on, so spins aren’t being added here.</p>' : ''}
       <div class="tiles">
         <div><small>Spins</small><b>${tot.spins.toLocaleString()}</b></div>
         <div><small>Total bet</small><b>${fmt(tot.bet)}</b></div>
@@ -107,7 +111,7 @@ function stats() {
       </div>
       ${rows.length ? `<div class="tablewrap"><table class="st">
         <thead><tr><th>Machine</th><th>Spins</th><th>Bet</th><th>Won</th><th>Your return</th><th>Machine RTP</th><th>Best win</th><th>Features</th></tr></thead>
-        <tbody>${rows.map(({ d, s }) => `<tr><td><a href="#/m/${d.id}">${d.icon} ${d.name}</a></td><td>${s.spins.toLocaleString()}</td><td>${fmt(s.bet)}</td><td>${fmt(s.won)}</td><td class="${s.won >= s.bet ? 'up' : 'down'}">${ret(s)}</td><td>${(d.rtp * 100).toFixed(1)}%</td><td>${fmt(s.best)}</td><td>${s.feats}</td></tr>`).join('')}</tbody>
+        <tbody>${rows.map(({ d, s }) => `<tr><td><a href="#/m/${d.id}">${d.icon} ${d.name} <small class="like">(like ${d.like})</small></a></td><td>${s.spins.toLocaleString()}</td><td>${fmt(s.bet)}</td><td>${fmt(s.won)}</td><td class="${s.won >= s.bet ? 'up' : 'down'}">${ret(s)}</td><td>${(d.rtp * 100).toFixed(1)}%</td><td>${fmt(s.best)}</td><td>${s.feats}</td></tr>`).join('')}</tbody>
       </table></div>` : '<p class="empty">No spins yet. Pick a machine in the lobby.</p>'}
       <p class="note">“Your return” is what you've actually won back per dollar bet, gambles included. Over thousands of spins it drifts toward the machine's RTP; over a few hundred it can be far above or below.</p>
       <div class="sv-btns"><button class="rs">Reset stats</button><button class="ra">Reset everything</button></div>

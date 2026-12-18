@@ -1,10 +1,10 @@
 // Offline support. Bump VERSION whenever app files change so installed copies pick up the update.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL = `pokies-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/machine.js', 'js/features.js', 'js/gamble.js', 'js/art.js', 'js/bet.js', 'js/settings.js', 'js/info.js', 'js/sym.js', 'js/store.js', 'js/audio.js',
-  'js/engine/engine.js', 'js/engine/machines.js', 'js/engine/tuning.js', 'js/engine/rng.js',
+  'js/app.js', 'js/machine.js', 'js/features.js', 'js/gamble.js', 'js/art.js', 'js/bet.js', 'js/settings.js', 'js/info.js', 'js/sym.js', 'js/store.js', 'js/audio.js', 'js/buy.js', 'js/feature.js',
+  'js/engine/engine.js', 'js/engine/machines.js', 'js/engine/tuning.js', 'js/engine/rng.js', 'js/engine/buyprices.js',
   'fonts/fonts.css', 'fonts/lilita-one.woff2', 'fonts/doto-900.woff2', 'fonts/barlow-condensed-600.woff2', 'fonts/barlow-condensed-700.woff2', 'fonts/barlow-condensed-800.woff2',
   'img/showgirl-blonde.webp', 'img/showgirl-brunette.webp',
   // painted symbol tiles (rebuilt by tools/sync-painted.mjs)
