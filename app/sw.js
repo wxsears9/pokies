@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever app files change so installed copies pick up the update.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = `pokies-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -60,6 +60,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.includes('/creations/')) return; // the creations launcher has its own service worker
   if (e.request.mode === 'navigate') {
     e.respondWith((async () => (await (await caches.open(SHELL)).match('index.html')) || fetch(e.request))());
     return;
