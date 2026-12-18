@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will's Claude creations</title>
+<meta name="claude:search" content="A launcher page with one large tile for each app, game and tool built with Claude: pokies, blackjack coach, a Vietnamese learning app, a pilates muscle map, stock pickers and more. Press a tile to open the live site. Each tile says whether it works offline. Looks like a phone home screen of colourful app icons on a dark background.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14161b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Creations">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#14161b;--ink:#f3f1ec;--mut:#a3a8b2;--line:#2a2e36}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,"Avenir Next",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{padding:32px 0 8px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:8px 0 0;max-width:60ch}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:14px 0 4px}
+.key span{display:inline-flex;gap:6px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.off{background:#4ade80}.on{background:#f5b942}.mac{background:#60a5fa}
+h2{font-size:15px;color:var(--mut);font-weight:700;margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+a.tile{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:start;text-decoration:none;color:inherit;background:#1b1e24;border:1px solid var(--line);border-radius:18px;padding:16px;min-height:132px;transition:transform .12s,border-color .12s}
+a.tile:hover{transform:translateY(-2px);border-color:#4a505c}
+a.tile:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+.ic{width:76px;height:76px;border-radius:18px;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.ic svg{width:46px;height:46px}
+.nm{font-weight:800;font-size:18px;line-height:1.2}
+.ds{color:var(--mut);font-size:14px;margin-top:3px}
+.st{font-size:13px;margin-top:8px;display:flex;gap:6px;align-items:baseline}
+.st .dot{flex:none;transform:translateY(1px)}
+.nolink{cursor:default}
+.foot{color:var(--mut);font-size:14px;padding:30px 0 50px;border-top:1px solid var(--line);margin-top:30px}
+.foot p{max-width:75ch}
+#inst{color:#f5b942;font-weight:700}#inst button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #4a505c;background:#f3f1ec;color:#14161b;font:inherit;font-weight:700;cursor:pointer}
+@media (prefers-reduced-motion:reduce){a.tile{transition:none}a.tile:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div>
+  <h1>Will's Claude creations</h1>
+  <p class="sub">Everything Claude has built for you, in one place. Press a tile to open it. This page itself works with no wifi once you've added it to your Home Screen or Dock.</p>
+ </div>
+ <div id="inst"></div>
+</header>
+<div class="key">
+ <span><i class="dot off"></i>Works offline</span>
+ <span><i class="dot on"></i>Needs internet</span>
+ <span><i class="dot mac"></i>App on your Mac</span>
+</div>
+<main id="main"></main>
+<div class="foot">
+ <p><b>Going offline (planes):</b> install Pokies and Học Tiếng Việt before you leave. On iPhone, open each in Safari and choose Share → Add to Home Screen. On Mac, use Safari → File → Add to Dock. Open each one once while you're still online. In Học Tiếng Việt, also go to Settings → Offline and download the dictionary and translator. The Claude pages (Blackjack Coach, Pilates, the stock pickers and the visa model) need internet because they're served from claude.ai.</p>
+ <p>Last updated 18 Dec 2026.</p>
+</div>
+</div>
+<script>
+{
+const ICON={
+ pokies:'<svg viewBox="0 0 48 48"><rect x="6" y="10" width="36" height="28" rx="4" fill="#ffe08a"/><rect x="10" y="15" width="8" height="18" rx="2" fill="#fff"/><rect x="20" y="15" width="8" height="18" rx="2" fill="#fff"/><rect x="30" y="15" width="8" height="18" rx="2" fill="#fff"/><text x="14" y="28" font-size="10" font-weight="900" text-anchor="middle" fill="#c0262d">7</text><text x="24" y="28" font-size="10" font-weight="900" text-anchor="middle" fill="#c0262d">7</text><text x="34" y="28" font-size="10" font-weight="900" text-anchor="middle" fill="#c0262d">7</text></svg>',
+ lv:'<svg viewBox="0 0 48 48"><path d="M24 9l4.4 9.6 10.4 1.1-7.8 7 2.2 10.3L24 31.8 14.8 37l2.2-10.3-7.8-7 10.4-1.1z" fill="#ffd400"/></svg>',
+ bj:'<svg viewBox="0 0 48 48"><rect x="9" y="10" width="20" height="28" rx="3" fill="#f7f2e6" transform="rotate(-10 19 24)"/><rect x="19" y="10" width="20" height="28" rx="3" fill="#f7f2e6" transform="rotate(8 29 24)"/><text x="30" y="30" font-size="13" font-weight="900" text-anchor="middle" fill="#1c1915" transform="rotate(8 29 24)">A♠</text></svg>',
+ pil:'<svg viewBox="0 0 48 48"><circle cx="24" cy="10" r="4.5" fill="#fff"/><path d="M24 15c-5 0-8 2-11 7l3 2 4-4v9l-4 13h4l4-10 4 10h4l-4-13v-9l4 4 3-2c-3-5-6-7-11-7z" fill="#fff"/></svg>',
+ stk:'<svg viewBox="0 0 48 48"><path d="M8 36l10-11 7 6 15-17" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 13h9v9" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ asx:'<svg viewBox="0 0 48 48"><rect x="9" y="26" width="6" height="12" rx="1.5" fill="#fff"/><rect x="18" y="19" width="6" height="19" rx="1.5" fill="#fff"/><rect x="27" y="14" width="6" height="24" rx="1.5" fill="#fff"/><rect x="36" y="9" width="6" height="29" rx="1.5" fill="#fff"/></svg>',
+ visa:'<svg viewBox="0 0 48 48"><rect x="9" y="8" width="30" height="32" rx="3" fill="#fff"/><path d="M14 16h20M14 22h20M14 28h20M14 34h12M22 12v26" stroke="#1d6b45" stroke-width="2.2"/></svg>',
+ pdf:'<svg viewBox="0 0 48 48"><path d="M13 7h16l9 9v25H13z" fill="#fff"/><path d="M29 7v9h9" fill="#f3c2c2"/><text x="25.5" y="33" font-size="9" font-weight="900" text-anchor="middle" fill="#c8302f">PDF</text></svg>',
+ hub:'<svg viewBox="0 0 48 48"><path d="M12 24l8 8 16-17" fill="none" stroke="#101418" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const APPS=[
+ {g:'Games',k:'pokies',bg:'linear-gradient(160deg,#d6242f,#7a0f18)',n:'Pokies',d:'14 free-play machines with jackpots and a club-style gamble. No real money.',u:'../',s:'off',st:'Works offline once added to your Home Screen or Dock'},
+ {g:'Games',k:'bj',bg:'linear-gradient(160deg,#13704f,#073528)',n:'Blackjack Coach',d:'Blackjack and poker with a strategy coach, drills, counting trainer, simulator and multiplayer.',u:'https://claude.ai/artifact/RG38Ueyg8QXFU5PBgP2HSC',s:'on',st:'Needs internet (Claude page)'},
+ {g:'Learning and health',k:'lv',bg:'linear-gradient(160deg,#da251d,#8f120c)',n:'Học Tiếng Việt',d:'Learn Vietnamese: lessons, flashcards, tones, conversations and an offline dictionary.',u:'https://wxsears9.github.io/learn-vietnamese/',s:'off',st:'Works offline once installed (download the dictionary in Settings)'},
+ {g:'Learning and health',k:'pil',bg:'linear-gradient(160deg,#c06c9a,#6d2d58)',n:'Pilates Muscle Map',d:'Tap muscles on front and back figures to see what they do, teaching cues and exercises. English and Vietnamese.',u:'https://claude.ai/artifact/VNBfpkA5uzb5ZUx7rVAwJM',s:'on',st:'Needs internet (Claude page)'},
+ {g:'Money and planning',k:'stk',bg:'linear-gradient(160deg,#2563eb,#1e3a8a)',n:'Two-Book Stock Picker',d:'Two ranked lists of stocks, long-term and speculating, with a line-by-line check of each company.',u:'https://claude.ai/artifact/GQNWbgW3LYiddzWjpSJsLh',s:'on',st:'Needs internet (Claude page)'},
+ {g:'Money and planning',k:'asx',bg:'linear-gradient(160deg,#0f766e,#134e4a)',n:'ASX 200 Stock Picker',d:'Ranks companies in the ASX 200.',u:'https://claude.ai/artifact/G2soyDVxqZwZAgQwQmtesh',s:'on',st:'Needs internet (Claude page)'},
+ {g:'Money and planning',k:'visa',bg:'linear-gradient(160deg,#1d6b45,#0d3a24)',n:"Minh's visa pathways",d:'Spreadsheet comparing the cost and time of each visa pathway.',u:'https://claude.ai/artifact/KirRYhn7KfwKX6thQ89uqx',s:'on',st:'Needs internet (Claude sheet)'},
+ {g:'Tools',k:'pdf',bg:'linear-gradient(160deg,#ef4444,#991b1b)',n:'PDF Studio',d:'Your offline Mac PDF editor: tabs, windows, scanning, text editing. Version 1.5.',s:'mac',st:'Open it from Applications on your Mac (works offline)'},
+ {g:'Tools',k:'hub',bg:'#ffd84a',n:'Task hub',d:'Open to-dos and notes from your projects, with ticks and notes saved on your device.',u:'tasks.html',s:'off',st:'Works offline, ticks and notes saved on this device'}
+];
+const groups=[...new Set(APPS.map(a=>a.g))];
+document.getElementById('main').innerHTML=groups.map(g=>'<h2>'+g+'</h2><div class="grid">'+APPS.filter(a=>a.g===g).map(a=>
+ (a.u?'<a class="tile" href="'+a.u+'"'+(a.u.startsWith('https://claude.ai')?' target="_blank" rel="noopener"':'')+'>':'<a class="tile nolink" role="group" aria-label="'+a.n+'">')+
+ '<div class="ic" style="background:'+a.bg+'">'+ICON[a.k]+'</div><div><div class="nm">'+a.n+'</div><div class="ds">'+a.d+'</div><div class="st"><i class="dot '+a.s+'"></i><span>'+a.st+'</span></div></div></a>').join('')+'</div>').join('');
+const st=document.getElementById('inst');
+const upd=()=>{st.textContent=navigator.onLine?'':'Offline: tiles marked green still open.'};
+addEventListener('online',upd);addEventListener('offline',upd);upd();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

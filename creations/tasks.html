@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will's task hub</title>
+<meta name="claude:search" content="A personal task hub that gathers open to-dos and key notes from Claude chats and coding projects in one offline checklist. Tasks are grouped by project, each with its source and date, and can be ticked off, annotated or added to. Clean white checklist with a yellow highlight on the open-task count, like a to-do app or project tracker.">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--slate:light-dark(#5b6670,#9aa6b2);--line:light-dark(#e3e7eb,#252c33);--card:light-dark(#f6f8f9,#161c22);--y:#ffd84a;--yi:#101418}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Avenir Next",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+code{overflow-wrap:anywhere;font-size:.9em;background:var(--card);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 18px;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--slate);margin:8px 0 0;max-width:60ch}
+.fig{background:var(--y);color:var(--yi);padding:12px 18px;border-radius:10px;display:flex;gap:18px;align-items:baseline}
+.fig b{font-size:44px;line-height:1;font-weight:800}
+.fig span{font-size:14px;line-height:1.3}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+#q{flex:1 1 180px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.links{display:flex;gap:6px;overflow-x:auto;padding:12px 0 0;margin:0}
+.links a{flex:none;font-size:14px;color:var(--slate);text-decoration:none;padding:4px 10px;border:1px solid var(--line);border-radius:99px}
+section{padding:22px 0 6px}
+h2{font-size:22px;margin:0 0 4px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h2 small{font-size:14px;color:var(--slate);font-weight:500}
+.ab{color:var(--slate);font-size:14px;margin:0 0 10px}
+ul{list-style:none;margin:0;padding:0}
+li.it{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 6px;padding:12px 0;border-top:1px solid var(--line)}
+li.it:first-child{border-top:0}
+.ck{width:44px;height:44px;display:grid;place-items:center}
+.ck input{width:22px;height:22px;accent-color:#101418;margin:0}
+.nb{width:44px;height:44px;display:grid;place-items:center;color:var(--slate);font-size:20px}
+.t{font-weight:700}
+.done .t{text-decoration:line-through;color:var(--slate)}
+.d{color:var(--ink);opacity:.85;margin-top:2px}
+.m{font-size:13px;color:var(--slate);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.tag{font-size:12px;font-weight:700;padding:1px 7px;border-radius:4px;background:var(--card);border:1px solid var(--line)}
+.tag.todo{background:var(--y);color:var(--yi);border-color:transparent}
+.m button{min-height:32px;padding:0 10px;font-size:13px}
+.note{grid-column:2;margin-top:6px}
+.note textarea{width:100%;min-height:70px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);resize:vertical}
+.mynote{grid-column:2;font-size:14px;background:var(--card);border-left:3px solid var(--y);padding:6px 10px;border-radius:4px;margin-top:6px;white-space:pre-wrap}
+form.add{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0;padding:14px;background:var(--card);border-radius:10px}
+form.add input,form.add select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+form.add #nt{flex:1 1 240px}
+.foot{color:var(--slate);font-size:14px;padding:24px 0 48px;border-top:1px solid var(--line);margin-top:20px}
+.foot .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#bk{width:100%;min-height:80px;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:13px;display:none}
+#msg{min-height:1.4em;color:var(--ink);font-weight:600}
+.empty{color:var(--slate);padding:30px 0}
+@media(max-width:600px){.fig b{font-size:36px}}
+@media print{
+ .bar,.foot .row,#bk,form.add,.m button,.note,.links,#inst{display:none!important}
+ body{font-size:11.5pt;background:#fff;color:#000}
+ header{padding-top:0}
+ .fig{border:2px solid #000;background:#ffd84a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .tag.todo{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ li.it{break-inside:avoid;padding:7px 0}
+ h2{break-after:avoid}
+ .ck input{accent-color:#000}
+ a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <p style="margin:0 0 10px"><a href="./">← All creations</a></p>
+  <div class="top">
+   <div>
+    <h1>Will's task hub</h1>
+    <p class="sub">Open to-dos and key notes gathered from your Claude chats and projects. Tick things off and add notes: everything saves on this device and works with no internet.</p>
+   </div>
+   <div class="fig" aria-live="polite"><b id="open">0</b><span id="figtxt">open to-dos</span></div>
+  </div>
+  <nav class="links" id="links" aria-label="Areas"></nav>
+ </div>
+</header>
+<div class="bar">
+ <div class="wrap">
+  <div class="seg" role="group" aria-label="Show">
+   <button id="f-all" aria-pressed="true">All</button><button id="f-todo" aria-pressed="false">To-dos</button><button id="f-note" aria-pressed="false">Notes</button>
+  </div>
+  <button id="hide" aria-pressed="false">Hide done</button>
+  <input id="q" type="search" placeholder="Search tasks and notes" aria-label="Search">
+  <span id="inst"></span>
+ </div>
+</div>
+<main class="wrap" id="main"></main>
+<div class="wrap">
+ <form class="add" id="addf">
+  <input id="nt" placeholder="Add a task of your own" aria-label="New task">
+  <select id="na" aria-label="Area"></select>
+  <button type="submit">Add</button>
+ </form>
+ <div class="foot">
+  <div id="msg" role="status"></div>
+  <p>Gathered on 16 Dec 2026 from: this project's memory, your Claude Code sessions (one was visible: PDF Studio, 7 Dec), and the pokies and learn-vietnamese repos (no open issues or pull requests). Your ordinary claude.ai chats were not readable, so anything from those still needs adding.</p>
+  <div class="row">
+   <button id="cp">Copy backup</button>
+   <button id="rs">Restore from backup</button>
+   <button id="pr" hidden>Print or save PDF</button>
+  </div>
+  <textarea id="bk" aria-label="Paste backup here, then press Restore again"></textarea>
+ </div>
+</div>
+<script>
+{
+const AREAS=[
+ {id:'pdf',name:'PDF Studio (Mac app)',about:'Your offline Mac PDF editor, first built with Codex, now changed by Claude. Version 1.5 is installed.'},
+ {id:'lv',name:'Học Tiếng Việt',about:'Learn Vietnamese app. Live at wxsears9.github.io/learn-vietnamese, last deployed 13 Dec.',url:'https://wxsears9.github.io/learn-vietnamese/'},
+ {id:'pk',name:'Pokies',about:'Free-play pokies app, 14 original machines. Live at wxsears9.github.io/pokies, last deployed 15 Dec.',url:'https://wxsears9.github.io/pokies/'},
+ {id:'hub',name:'Claude and this hub',about:'How you like to work with Claude, and what this list still lacks.'},
+ {id:'mine',name:'My additions',about:'Tasks you add yourself.'}
+];
+const S1='Claude Code chat "PDF studio chat review"',D1='7 Dec 2026';
+const S2='learn-vietnamese repo, README',D2='13 Dec 2026';
+const S3='pokies repo, README',D3='15 Dec 2026';
+const ITEMS=[
+ {id:'pdf-git',a:'pdf',k:'todo',t:'Put PDF Studio under version control',d:'The code in Documents/PDF Studio has no change history. The only backups are PDF Studio.zip (15 Nov) and the copies in Documents/PDF Studio Backups.',s:S1,dt:D1},
+ {id:'pdf-scan',a:'pdf',k:'todo',t:'Test the Scan tab with your real devices',d:'Capture from your iPhone, scanner and webcam has never been tried with your actual hardware.',s:S1,dt:D1},
+ {id:'pdf-api',a:'pdf',k:'todo',t:'Update the old Apple code before it breaks',d:'It builds with no errors, but a few lines use an older way that Apple will drop eventually.',s:S1,dt:D1},
+ {id:'pdf-bak',a:'pdf',k:'todo',t:'Tidy the PDF Studio Backups folder',d:'Old app versions and code copies were moved there instead of deleted. Keep the newest, clear the rest when you are happy with v1.5.',s:S1,dt:D1},
+ {id:'pdf-v15',a:'pdf',k:'note',t:'Version 1.5: windows and tabs like Word',d:'⌘N new window, ⌥⌘O open in new window, ⌘O or ⌘T new tab. Drag tabs between windows or onto the desktop. Window menu: Merge All Windows. ⌘W closes a tab, ⇧⌘W the window. Limits: Scan shows in one window at a time, and dragging a window\'s only tab out does nothing.',s:S1,dt:D1},
+ {id:'pdf-pan',a:'pdf',k:'note',t:'Hide the side panels',d:'Toolbar panel buttons, the View menu, or ⌥⌘S (left) and ⌥⌘I (right). The app remembers your choice.',s:S1,dt:D1},
+ {id:'pdf-where',a:'pdf',k:'note',t:'Where PDF Studio lives',d:'Source: ~/Documents/PDF Studio. Installed app: ~/Applications/PDF Studio.app. Build with .venv/bin/python build.py, test with .venv/bin/python Tests/test_engine.py (22 tests) plus four self-checks.',s:S1,dt:D1},
+ {id:'pdf-rule',a:'pdf',k:'note',t:'Your rule for Claude on PDF Studio',d:'Allow any change, as long as it does not delete the whole app or major features.',s:S1,dt:D1},
+
+ {id:'lv-off',a:'lv',k:'todo',t:'Download the offline packs before a flight',d:'On each device open Settings → Offline and download the dictionary (26 MB) and the sentence translator (about 210 MB).',s:S2,dt:D2},
+ {id:'lv-voice',a:'lv',k:'todo',t:'Install a Vietnamese voice on iPhone and Mac',d:'iPhone: Settings → Accessibility → Spoken Content → Voices → Vietnamese. Mac: System Settings → Accessibility → Spoken Content → System voice → Manage Voices → Vietnamese.',s:S2,dt:D2},
+ {id:'lv-sync',a:'lv',k:'todo',t:'Turn on sync between phone and Mac',d:'Progress syncs through one private GitHub Gist using a token with only the gist permission. Export and import backup also works without sync.',s:S2,dt:D2},
+ {id:'lv-net',a:'lv',k:'note',t:'What needs internet',d:'Speech checking (speaking, shadowing) and the MyMemory online translator. Lessons, flashcards, dictionary and the on-device translator work offline.',s:S2,dt:D2},
+ {id:'lv-now',a:'lv',k:'note',t:'What is in it now',d:'31 lessons in 9 units, Northern and Southern Vietnamese, key words, sentence patterns, sounds course, conversations, stories, shadowing, pronouns trainer, mistake review, offline dictionary.',s:'learn-vietnamese repo, latest commit',dt:D2},
+ {id:'lv-pub',a:'lv',k:'note',t:'How to publish a change',d:'Bump VERSION in app/sw.js, commit, then push main and push the app folder to gh-pages with git subtree split.',s:S2,dt:D2},
+
+ {id:'pk-inst',a:'pk',k:'todo',t:'Install Pokies on your iPhone and Mac',d:'iPhone: Safari → Share → Add to Home Screen. Mac: Safari → File → Add to Dock. Open it once while online so it is saved for offline play.',s:S3,dt:D3},
+ {id:'pk-now',a:'pk',k:'note',t:'Latest change: hand-painted symbols',d:'Every machine now uses painted symbol tiles (service worker v6). Before that: stage lobby, club-style gamble, real jackpot amounts.',s:'pokies repo, latest commit',dt:D3},
+ {id:'pk-maint',a:'pk',k:'note',t:'Maintenance steps',d:'After adding or removing symbol tiles run node tools/sync-painted.mjs. After changing machines.js run node tools/simulate.mjs --tune. Bump VERSION in app/sw.js before deploying.',s:S3,dt:D3},
+ {id:'pk-dec',a:'pk',k:'note',t:'Design decisions',d:'Australian-style bet panel capped at $10 a spin. Returns of 88% to 94%. Multi-line machines pay on 32–38% of spins, Vegas 3-reel on 13–16%. Gamble limit $5,000. Jackpots: MINI 1,000 and MINOR 5,000 credits, MAJOR from $500, GRAND from $10,000.',s:S3,dt:D3},
+
+ {id:'hub-add',a:'hub',k:'todo',t:'Add anything important from your claude.ai chats',d:'Claude could read your project memory, Claude Code sessions and repos, but not your ordinary claude.ai chats or saved memories. Paste anything that matters into the project chat, or add it below.',s:'This project, task-gathering thread',dt:'16 Dec 2026'},
+ {id:'hub-pref',a:'hub',k:'note',t:'How you like questions asked',d:'Tappable cards with options, one question per card, with room to type your own answer.',s:'Project memory',dt:'16 Dec 2026'}
+];
+const KEY='will-task-hub-v1';
+let st={done:{},notes:{},mine:[]};
+try{const r=localStorage.getItem(KEY);if(r)st=Object.assign(st,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){say('Could not save on this device.')}};
+let filter='all',hideDone=false,q='',open=null;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=m=>{$('msg').textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',4000)};
+const all=()=>ITEMS.concat(st.mine);
+function render(){
+ const items=all();
+ const openN=items.filter(i=>i.k==='todo'&&!st.done[i.id]).length;
+ $('open').textContent=openN;
+ const tot=items.filter(i=>i.k==='todo').length;
+ $('figtxt').innerHTML='open to-dos<br>'+(tot-openN)+' of '+tot+' done';
+ const ql=q.toLowerCase();
+ let html='';
+ for(const a of AREAS){
+  const list=items.filter(i=>i.a===a.id&&(filter==='all'||i.k===filter)&&!(hideDone&&st.done[i.id])&&(!ql||(i.t+' '+(i.d||'')+' '+(st.notes[i.id]||'')).toLowerCase().includes(ql)));
+  if(!list.length)continue;
+  const n=items.filter(i=>i.a===a.id&&i.k==='todo'&&!st.done[i.id]).length;
+  html+='<section id="'+a.id+'"><h2>'+esc(a.name)+' <small>'+n+' open</small></h2><p class="ab">'+esc(a.about)+(a.url?' <a href="'+a.url+'">Open</a>':'')+'</p><ul>'+list.map(i=>{
+   const dn=!!st.done[i.id],nt=st.notes[i.id]||'';
+   return '<li class="it'+(dn?' done':'')+'">'+(i.k==='todo'?'<label class="ck"><input type="checkbox" data-ck="'+i.id+'"'+(dn?' checked':'')+' aria-label="Done: '+esc(i.t)+'"></label>':'<div class="nb" aria-hidden="true">•</div>')+
+   '<div><div class="t">'+esc(i.t)+'</div>'+(i.d?'<div class="d">'+esc(i.d)+'</div>':'')+
+   '<div class="m"><span class="tag '+i.k+'">'+(i.k==='todo'?'To-do':'Note')+'</span><span>'+esc(i.s)+' · '+esc(i.dt)+'</span>'+(dn&&typeof st.done[i.id]==='string'?'<span>Done '+esc(st.done[i.id])+'</span>':'')+
+   '<button data-nt="'+i.id+'">'+(nt?'Edit note':'Add note')+'</button>'+(i.mine?'<button data-del="'+i.id+'">Remove</button>':'')+'</div></div>'+
+   (open===i.id?'<div class="note"><textarea id="ta-'+i.id+'" data-ta="'+i.id+'" aria-label="Note for '+esc(i.t)+'">'+esc(nt)+'</textarea></div>':(nt?'<div class="mynote">'+esc(nt)+'</div>':''))+
+   '</li>'}).join('')+'</ul></section>';
+ }
+ $('main').innerHTML=html||'<p class="empty">Nothing matches.</p>';
+ $('links').innerHTML=AREAS.filter(a=>items.some(i=>i.a===a.id)).map(a=>'<a href="#'+a.id+'">'+esc(a.name)+'</a>').join('');
+ if(open){const t=$('ta-'+open);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}}
+}
+const today=()=>{const d=new Date();return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getFullYear()};
+$('main').addEventListener('change',e=>{const id=e.target.dataset.ck;if(!id)return;if(e.target.checked)st.done[id]=today();else delete st.done[id];save();render()});
+$('main').addEventListener('click',e=>{
+ const n=e.target.dataset.nt,d=e.target.dataset.del;
+ if(n){open=open===n?null:n;render()}
+ if(d){const it=st.mine.find(i=>i.id===d);st.mine=st.mine.filter(i=>i.id!==d);save();render();say('Removed "'+it.t+'".')}
+});
+$('main').addEventListener('input',e=>{const id=e.target.dataset.ta;if(!id)return;const v=e.target.value.trim();if(v)st.notes[id]=e.target.value;else delete st.notes[id];save()});
+$('main').addEventListener('focusout',e=>{if(e.target.dataset.ta&&!e.relatedTarget?.dataset?.nt){open=null;setTimeout(render,0)}});
+const setF=f=>{filter=f;for(const x of['all','todo','note'])$('f-'+x).setAttribute('aria-pressed',x===f);render()};
+for(const x of['all','todo','note'])$('f-'+x).onclick=()=>setF(x);
+$('hide').onclick=()=>{hideDone=!hideDone;$('hide').setAttribute('aria-pressed',hideDone);render()};
+$('q').addEventListener('input',e=>{q=e.target.value;render()});
+$('na').innerHTML=AREAS.map(a=>'<option value="'+a.id+'"'+(a.id==='mine'?' selected':'')+'>'+esc(a.name)+'</option>').join('');
+$('addf').addEventListener('submit',e=>{e.preventDefault();const t=$('nt').value.trim();if(!t)return;st.mine.push({id:'m'+Date.now(),a:$('na').value,k:'todo',t,d:'',s:'Added by you',dt:today(),mine:true});save();$('nt').value='';render();say('Added.')});
+$('cp').onclick=async()=>{const s=JSON.stringify(st);try{await navigator.clipboard.writeText(s);say('Backup copied. Paste it somewhere safe, such as Notes.')}catch(e){$('bk').style.display='block';$('bk').value=s;$('bk').select();say('Copy the text in the box below.')}};
+$('rs').onclick=()=>{const b=$('bk');if(b.style.display!=='block'||!b.value.trim()){b.style.display='block';b.value='';b.focus();say('Paste your backup in the box, then press Restore again.');return}
+ try{const o=JSON.parse(b.value);if(!o||typeof o.done!=='object')throw 0;st={done:o.done||{},notes:o.notes||{},mine:Array.isArray(o.mine)?o.mine.filter(i=>i&&typeof i.t==='string').map(i=>({id:String(i.id),a:AREAS.some(a=>a.id===i.a)?i.a:'mine',k:'todo',t:i.t,d:String(i.d||''),s:'Added by you',dt:String(i.dt||''),mine:true})):[]};save();b.style.display='none';render();say('Restored.')}catch(e){say('That backup could not be read.')}};
+render();
+(async()=>{
+ const desk=await window.claude?.use?.('desktop').catch(()=>null);
+ if(!desk)return;
+ if(desk.window){
+  try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#ffd84a';x.fillRect(0,0,256,256);x.strokeStyle='#101418';x.lineWidth=26;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(62,132);x.lineTo(108,180);x.lineTo(196,78);x.stroke();desk.app.dock.setIcon(c.toDataURL('image/png')).catch(()=>{})}catch(e){}
+  $('pr').hidden=false;$('pr').onclick=()=>desk.window.print().catch(()=>say('Printing is not available right now.'));
+  return;
+ }
+ const st2=await desk.install?.state().catch(()=>'unavailable');
+ if(st2==='available'||(st2==='installed'&&desk.install.open)){
+  const b=document.createElement('button');const op=st2==='installed';b.textContent=op?'Open Mac app':'Install as Mac app';
+  b.onclick=()=>desk.install[op?'open':'request']().then(r=>{if(r==='installed')say('Installing. It will appear with your apps.')}).catch(()=>{});
+  $('inst').appendChild(b);
+ }
+})();
+}
+</script>
+</body>
+</html>
