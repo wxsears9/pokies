@@ -60,7 +60,21 @@ club machines: suit and colour buttons on each side, the card in the middle, and
 ```
 node tools/simulate.mjs            # check every machine
 node tools/simulate.mjs --tune     # re-tune after changing machines.js
+node tools/buyprice.mjs            # re-price bought features after any re-tune (about 7 minutes)
 ```
+
+**Feature mode** (top of the lobby): sets the chance of a feature on each spin, from every spin to 1 in 20
+(`featureSpin` in the engine; a machine with two features picks between them evenly). It has its own credit and jackpots
+and nothing in it reaches the stats: machines play from `store.wallet()`, which swaps all three.
+
+**Names in brackets** (`like` in `machines.js`) say which well-known machine each one plays like. Names, themes and art
+here are original.
+
+**Buy a feature** (the BUY button on machines with features): a bought feature is an ordinary spin that starts it,
+so it plays out exactly as if it had landed. `tools/buyprice.mjs` sets each price, in bets, to what those spins pay
+back divided by the machine's RTP, written to `app/js/engine/buyprices.js`. **Fast spin** (⚡, or F) stops the reels
+quickly with no build-up. **Speed** runs 1 to 100 (50 is normal, 1 is ¼ speed, 100 is 4×) and covers reels, win
+counts and features; it's on every machine and in Settings.
 
 Local preview: `python3 tools/serve.py 8791 app`, then open http://localhost:8791 (`?force=holdspin` forces a
 feature for testing; it only works on localhost). Bump `VERSION` in `app/sw.js` before deploying changes.
@@ -71,3 +85,7 @@ Deploy (GitHub Pages serves the `gh-pages` branch, which is the `app/` folder):
 git push origin main
 git push origin $(git subtree split --prefix app):refs/heads/gh-pages
 ```
+
+**Mac app:** `mac/build.sh` copies the game into a small native app, `mac/build/Pokies.app` (macOS 14 or later, works
+offline, about 3 MB). Run it again after changing the game. The app keeps its own balance, separate from the website's.
+To test without sound or touching the balance: `mac/build/Pokies.app/Contents/MacOS/Pokies --test script.js shot.png`.

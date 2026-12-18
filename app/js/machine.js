@@ -1,14 +1,16 @@
 // One machine on screen: reels, spinning, wins, bet and the controls.
-import { getMachine, playSpin, resolveChoice, allFeatures, jackpotCtx, TUNING } from './engine/engine.js';
+import { getMachine, playSpin, resolveChoice, allFeatures, jackpotCtx, buySpin, featureSpin, buyable, TUNING } from './engine/engine.js';
 import { cryptoRng } from './engine/rng.js';
 import { store, fmt } from './store.js';
 import { betOptions, normalise, fit, fits, totalCents, credits, CPL, denomLabel } from './bet.js';
 import { buildSprite } from './art.js';
-import { openSettings } from './settings.js';
+import { openSettings, speedHTML, bindSpeed, speedN } from './settings.js';
+import { openBuy, buyOptions } from './buy.js';
 import { sfx, unlock } from './audio.js';
 import { symHTML, cellHTML, symText, JP_LABEL } from './sym.js';
 import { presentFeature, chooseOption } from './features.js';
 import { openInfo } from './info.js';
+import { oddsText } from './feature.js';
 import { runGamble, canGamble, pickKey } from './gamble.js';
 
 const JP_ORDER = ['grand', 'maxi', 'major', 'minor', 'mini'];
@@ -20,6 +22,7 @@ export class MachineView {
     this.app = app;
     this.m = getMachine(id);
     this.ms = normalise(this.m.def, store.machine(id));
+    this.wallet = store.wallet();
     this.opts = betOptions(this.m.def);
     this.rng = cryptoRng();
     this.speed = 1;
@@ -48,7 +51,7 @@ export class MachineView {
 
   // Jackpots at their real amounts for this bet (see jackpotCtx in the engine): jp in units of the bet for the
   // engine, cents for the display.
-  jpCtx() { return jackpotCtx(this.m, this.ms.denom, this.betCents, this.ms.jpc ??= {}); }
+  jpCtx() { return jackpotCtx(this.m, this.ms.denom, this.betCents, this.wallet.jpc(this.id)); }
   spinCtx() { return { rng: this.rng, ...this.jpCtx(), lines: this.opts.lines ? this.ms.lines : undefined }; }
 
   // ───────── build ─────────
@@ -59,8 +62,8 @@ export class MachineView {
       <div class="mach fam-${d.family} m-${d.id}${d.pay.type === 'classic' ? ' classic' : ''}${d.pay.lines === 1 ? ' oneline' : ''}" style="--bg1:${t.bg1};--bg2:${t.bg2};--accent:${t.accent};--accent2:${t.accent2};--frame:${t.frame};--reels:${d.reels};--rows:${d.rows}">
         <header class="mtop">
           <button class="back" aria-label="Back to lobby">‹</button>
-          <div class="mtitle"><span class="micon">${d.icon}</span><span>${d.name}</span></div>
-          <div class="credit"><small>BALANCE</small><b class="bal"></b><small class="crd"></small></div>
+          <div class="mtitle"><span class="micon">${d.icon}</span><span>${d.name} <small class="like">(like ${d.like})</small></span></div>
+          <div class="credit${this.wallet.feature ? ' fm' : ''}"><small>${this.wallet.feature ? 'FEATURE MODE' : 'BALANCE'}</small><b class="bal"></b><small class="crd"></small></div>
           <button class="gear" aria-label="Settings">⚙︎</button>
         </header>
         ${jps.length ? `<div class="jpbar n${jps.length}">${jps.map((k) => `<div class="jp jp-${k}"><small>${JP_LABEL[k]}</small><b data-jp="${k}"></b></div>`).join('')}</div>` : ''}
@@ -72,7 +75,14 @@ export class MachineView {
           <div class="fsbar" hidden></div>
           <div class="counter" hidden></div>
         </div>
-        <div class="msgbar"><span class="msg"></span></div>
+        <div class="msgbar">
+          ${buyOptions(m).length ? '<button class="buyf" aria-label="Buy a feature">BUY<small>FEATURE</small></button>' : '<i></i>'}
+          <span class="msg"></span>
+          <div class="quick">
+            <button class="fastb" aria-label="Fast spin" aria-pressed="false">⚡<small>FAST</small></button>
+            <button class="spdb" aria-label="Speed"><small>SPEED</small><b data-speed-n>${speedN()}</b></button>
+          </div>
+        </div>
         ${this.deckHTML()}
         <div class="ctrls">
           <button class="ibtn info" aria-label="Paytable and rules">i</button>
@@ -107,6 +117,11 @@ export class MachineView {
     q('.info').onclick = () => { if (!this.busy) openInfo(this); };
     q('.gear').onclick = () => { if (!this.busy) openSettings(this); };
     q('.denom').onclick = () => this.denomPicker();
+    q('.fastb').onclick = () => this.toggleFast();
+    q('.spdb').onclick = () => this.speedPicker();
+    const bf = q('.buyf');
+    if (bf) bf.onclick = () => { if (!this.busy) openBuy(this); else this.say('Finish this spin first'); };
+    this.showFast();
     for (const b of this.el.querySelectorAll('[data-lines]')) b.onclick = () => this.setBet({ lines: +b.dataset.lines });
     for (const b of this.el.querySelectorAll('[data-cpl]')) b.onclick = () => this.setBet({ cpl: +b.dataset.cpl });
     root.insertAdjacentHTML('afterbegin', buildSprite(m));
@@ -120,7 +135,8 @@ export class MachineView {
     this.renderGrid(first.grid, first.vals);
     this.updateBet();
     this.updateBalance();
-    this.say(`${d.tagline}`);
+    const fm = this.wallet.feature;
+    this.say(!fm ? d.tagline : buyable(m).length ? `Features: ${oddsText(fm)}, no stats` : 'No feature here, no stats');
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onKey);
     // the stage size is only known after the browser lays the page out
@@ -169,11 +185,13 @@ export class MachineView {
     else if (e.key === ',' && !this.busy) openSettings(this);
     else if (e.key === 'Escape' && !this.busy) location.hash = '#/';
     else if (e.key === 'i' && !this.busy) openInfo(this);
+    else if (e.key === 'f' || e.key === 'F') this.toggleFast();
+    else if ((e.key === 'b' || e.key === 'B') && !this.busy) openBuy(this);
   }
 
   // ───────── display ─────────
   say(text) { this.msgEl.textContent = text; }
-  updateBalance(cents = store.balance) {
+  updateBalance(cents = this.wallet.balance) {
     this.el.querySelector('.bal').textContent = fmt(cents);
     this.el.querySelector('.crd').textContent = `${Math.floor(cents / this.ms.denom).toLocaleString('en-AU')} credits`;
   }
@@ -246,6 +264,30 @@ export class MachineView {
       pop.remove();
     });
     setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!pop.contains(e.target) && !e.target.closest('.denom')) pop.remove(); document.removeEventListener('pointerdown', off); }), 0);
+  }
+  // Fast spin: reels stop quickly, with no slow build-up when a feature is close, and wins count up quickly.
+  get fast() { return !!store.settings.fast; }
+  toggleFast() {
+    store.setSetting('fast', !this.fast);
+    sfx.click();
+    this.showFast();
+    this.say(this.fast ? 'Fast spin on' : 'Fast spin off');
+  }
+  showFast() {
+    const b = this.el.querySelector('.fastb');
+    b.classList.toggle('on', this.fast);
+    b.setAttribute('aria-pressed', String(this.fast));
+  }
+  // The speed slider (1 to 100) in a pop-up above the controls; it can be changed mid-spin.
+  speedPicker() {
+    const old = this.el.querySelector('.speedpop');
+    if (old) { old.remove(); return; }
+    const pop = document.createElement('div');
+    pop.className = 'speedpop';
+    pop.innerHTML = `<small>SPEED · reels, wins and features</small>${speedHTML()}`;
+    this.el.appendChild(pop);
+    bindSpeed(pop);
+    setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!pop.contains(e.target) && !e.target.closest('.spdb')) { pop.remove(); document.removeEventListener('pointerdown', off); } }), 0);
   }
   // Briefly show which lines are being played after changing them, like the line numbers on a real machine.
   drawActiveLines() {
@@ -477,12 +519,14 @@ export class MachineView {
   }
 
   // ───────── the spin ─────────
-  async spin() {
+  // buy: a bought feature from the buy screen ({ type, x: price in bets, name }), or nothing for an ordinary spin
+  async spin(buy = null) {
     unlock();
     if (this.gambling) { this.gambleTake?.(); return; }
-    if (this.busy) { this.speed = 4; this.slam(); return; }
+    if (this.busy) { if (!buy) { this.speed = 4; this.slam(); } return; }
     const bet = this.betCents;
-    if (store.balance < bet) {
+    const cost = buy ? buy.x * bet : bet;
+    if (this.wallet.balance < cost) {
       this.say('Not enough balance for this bet. Lower the bet, or top up from the lobby.');
       this.el.querySelector('.credit').classList.add('flash');
       setTimeout(() => this.el.querySelector('.credit').classList.remove('flash'), 1200);
@@ -496,29 +540,31 @@ export class MachineView {
     this.clearMarks();
     const d = this.m.def;
 
-    store.balance -= bet;
-    const st = store.stat(this.id);
-    st.spins++; st.bet += bet; st.last = Date.now();
+    this.wallet.balance -= cost;
+    const st = this.wallet.stat(this.id);
+    st.spins++; st.bet += cost; st.last = Date.now();
+    if (buy) st.buys = (st.buys || 0) + 1;
     // progressive jackpots grow by a small share of every bet (rate × the bet)
-    const jpc = (this.ms.jpc ??= {});
-    for (const [k, j] of Object.entries(d.jackpots)) if (j.rate) jpc[k] = (jpc[k] ?? j.usd * 100) + j.rate * bet;
+    const jpc = this.wallet.jpc(this.id);
+    for (const [k, j] of Object.entries(d.jackpots)) if (j.rate) jpc[k] = (jpc[k] ?? j.usd * 100) + j.rate * cost;
     store.save();
     this.updateBalance();
     this.setWin(0);
-    this.say('Good luck!');
+    this.say(buy ? `${buy.name} bought for ${fmt(cost)}. Good luck!` : 'Good luck!');
     sfx.spin();
 
     const ctx = this.spinCtx();
-    let res = playSpin(this.m, ctx);
+    const fm = this.wallet.feature;
+    let res = buy ? buySpin(this.m, ctx, buy.type) : fm ? featureSpin(this.m, ctx, fm) : playSpin(this.m, ctx);
     // Testing aid on this computer's preview only: ?force=holdspin keeps spinning until that feature comes up.
-    const want = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('force');
+    const want = !buy && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('force');
     for (let i = 0; want && i < 300000; i++) {
       if (want === 'choice' ? res.pending : want === 'grand' ? res.jps.includes('grand') : allFeatures(res).some((f) => f.type === want || f.type + ':' + (f.outer ? 'outer' : f.fs ? 'fs' : '') === want)) break;
       res = playSpin(this.m, ctx);
     }
-    await this.spinReels(res);
+    await this.spinReels(res, { fast: this.fast });
 
-    let won = await this.showWins(res);
+    let won = await this.showWins(res, { fast: this.fast });
     const feats = [...res.feats];
     if (feats.length || res.pending) {
       await this.wait(res.wins.length ? 900 : 300);
@@ -539,9 +585,9 @@ export class MachineView {
 
     // settle up
     const jpsWon = [...res.jps, ...(extraFs?.jps || [])];
-    for (const k of jpsWon) if (d.jackpots[k]?.rate) this.ms.jpc[k] = d.jackpots[k].usd * 100;
+    for (const k of jpsWon) if (d.jackpots[k]?.rate) jpc[k] = d.jackpots[k].usd * 100;
     const featCount = allFeatures(res).length + (extraFs ? 1 + allFeatures({ feats: extraFs.spins.flatMap((s) => s.feats) }).length : 0);
-    store.balance += won;
+    this.wallet.balance += won;
     st.won += won;
     st.best = Math.max(st.best, won);
     st.feats += featCount;
@@ -549,7 +595,7 @@ export class MachineView {
     store.save();
     this.setWin(won);
     this.updateJackpots();
-    if (won >= 10 * bet) await this.bigWin(won);
+    if (won >= Math.max(10 * bet, cost)) await this.bigWin(won);
     this.updateBalance();
     if (won && !feats.length && !extraFs) this.startCycle(this.lastWins);
     else if (won) this.say(`You won ${fmt(won)}`);

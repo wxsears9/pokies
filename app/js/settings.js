@@ -1,14 +1,37 @@
-// Settings: spin speed (0.25× to 4×, for reels, win counts, bonuses and banners), the screen look, lobby lights and motion, and sound.
+// Settings: speed (1 to 100, for reels, win counts, bonuses and banners), fast spin, the screen look, lobby lights and motion, and sound.
 import { store, SPEEDS } from './store.js';
 import { setMuted, sfx } from './audio.js';
 
-// The slider runs on a log scale so 1× sits in the middle: 0 → 0.25×, 50 → 1×, 100 → 4×.
-const toSpeed = (x) => {
-  const v = SPEEDS.min * (SPEEDS.max / SPEEDS.min) ** (x / 100);
-  return Math.abs(v - 1) < 0.06 ? 1 : Math.round(v * 20) / 20;
-};
-const toSlider = (v) => Math.round((100 * Math.log(v / SPEEDS.min)) / Math.log(SPEEDS.max / SPEEDS.min));
+// Speed runs 1 to 100: 50 is normal (1×), 1 is a quarter speed and 100 is 4×, on a log scale so every step feels the same.
+export const speedOf = (n) => (n <= 50 ? SPEEDS.min * (1 / SPEEDS.min) ** ((n - 1) / 49) : SPEEDS.max ** ((n - 50) / 50));
+const toN = (v) => Math.round(v <= 1 ? 1 + (49 * Math.log(v / SPEEDS.min)) / Math.log(1 / SPEEDS.min) : 50 + (50 * Math.log(v)) / Math.log(SPEEDS.max));
+export const speedN = () => store.settings.speedN ?? toN(store.settings.speed || 1);
 const speedWord = (v) => (v <= 0.4 ? 'Very slow' : v < 0.85 ? 'Slow' : v <= 1.15 ? 'Normal' : v < 2.2 ? 'Fast' : v < 3.4 ? 'Turbo' : 'Super turbo');
+export function setSpeedN(n) {
+  n = Math.max(1, Math.min(100, Math.round(n)));
+  store.settings.speedN = n;
+  store.setSetting('speed', speedOf(n));
+  for (const el of document.querySelectorAll('[data-speed-n]')) el.textContent = n;
+}
+// The slider, used in Settings and in the speed pop-up on a machine.
+export const speedHTML = () => `<div class="speedrow">
+      <span aria-hidden="true">🐢</span>
+      <input type="range" class="speed" min="1" max="100" step="1" value="${speedN()}" aria-label="Speed, 1 to 100">
+      <span aria-hidden="true">🐇</span>
+    </div>
+    <div class="speedval"><b></b> <span></span> <button class="sreset">Normal (50)</button></div>`;
+export function bindSpeed(root) {
+  const slider = root.querySelector('.speed');
+  const show = () => {
+    const n = +slider.value, v = speedOf(n);
+    root.querySelector('.speedval b').textContent = n;
+    root.querySelector('.speedval span').textContent = `${speedWord(v)} · ${v < 1 ? v.toFixed(2) : +v.toFixed(1)}×`;
+    slider.style.setProperty('--p', `${((n - 1) / 99) * 100}%`);
+  };
+  slider.addEventListener('input', () => { setSpeedN(+slider.value); show(); });
+  root.querySelector('.sreset').onclick = () => { slider.value = 50; setSpeedN(50); show(); };
+  show();
+}
 
 export const applyLook = () => { document.documentElement.dataset.look = store.settings.look; };
 // Lights and motion: the twinkling sign, chasing bulbs, spotlights and floating coins in the lobby.
@@ -20,14 +43,11 @@ export function openSettings(view) {
   modal.className = 'modal';
   modal.innerHTML = `<div class="sheet settings">
     <header><span class="micon">⚙︎</span><div><h3>Settings</h3><p>Saved on this device for every machine.</p></div><button class="close" aria-label="Close">✕</button></header>
-    <h4>Spin speed</h4>
-    <div class="speedrow">
-      <span>🐢</span>
-      <input type="range" class="speed" min="0" max="100" step="1" value="${toSlider(st.speed || 1)}" aria-label="Spin speed">
-      <span>🐇</span>
-    </div>
-    <div class="speedval"><b></b> <span></span> <button class="sreset">Normal</button></div>
-    <p class="note">Changes how fast the reels spin, wins count up, and bonuses play. Tapping the reels still skips ahead.</p>
+    <h4>Speed</h4>
+    ${speedHTML()}
+    <p class="note">From 1 to 100: how fast the reels spin, wins count up, and features play. Tapping the reels still skips ahead.</p>
+    <h4>Fast spin</h4>
+    <label class="toggle"><input type="checkbox" class="fastsp" ${st.fast ? 'checked' : ''}><span></span> Reels stop quickly with no slow build-up (also the ⚡ button on every machine)</label>
     <h4>Look</h4>
     <div class="looks">
       <button data-look="cabinet"><i class="lk lk-cab"></i><b>Pub cabinet</b><small>Lit-up topper, chrome frame and a button deck, like the real machines</small></button>
@@ -39,16 +59,8 @@ export function openSettings(view) {
     <label class="toggle"><input type="checkbox" class="snd" ${store.muted ? '' : 'checked'}><span></span> Sound effects</label>
   </div>`;
   const q = (s) => modal.querySelector(s);
-  const slider = q('.speed');
-  const show = () => {
-    const v = toSpeed(+slider.value);
-    q('.speedval b').textContent = `${+v.toFixed(2)}×`;
-    q('.speedval span').textContent = speedWord(v);
-    slider.style.setProperty('--p', `${slider.value}%`);
-    return v;
-  };
-  slider.addEventListener('input', () => { store.setSetting('speed', show()); });
-  q('.sreset').onclick = () => { slider.value = 50; store.setSetting('speed', show()); };
+  bindSpeed(modal);
+  q('.fastsp').onchange = (e) => { store.setSetting('fast', e.target.checked); view?.showFast?.(); };
   const marks = () => modal.querySelectorAll('[data-look]').forEach((b) => b.classList.toggle('on', b.dataset.look === store.settings.look));
   modal.querySelectorAll('[data-look]').forEach((b) => (b.onclick = () => {
     store.setSetting('look', b.dataset.look);
@@ -63,7 +75,6 @@ export function openSettings(view) {
     if (m) m.textContent = m.classList.contains('pill') ? (store.muted ? 'Sound off' : 'Sound on') : (store.muted ? '🔇' : '🔊');
   };
   q('.mot').onchange = (e) => { store.setSetting('motion', e.target.checked); applyMotion(); };
-  show();
   marks();
   const close = () => modal.remove();
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('.close')) close(); });

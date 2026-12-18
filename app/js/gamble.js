@@ -26,7 +26,7 @@ const suitBtn = (k) => `<button data-pick="${k}" class="gb-suit ${SUITS[k].red ?
 export function pickKey(key) { return PICK_KEYS[key.toLowerCase()]; }
 
 export async function runGamble(v, cents) {
-  const st = store.stat(v.id);
+  const st = v.wallet.stat(v.id);
   st.gambles ??= 0;
   st.gnet ??= 0;
   const hist = (v.ms.gh ??= []);
@@ -108,7 +108,7 @@ export async function runGamble(v, cents) {
       const colour = pick === 'red' || pick === 'black';
       const won = colour ? su.red === (pick === 'red') : id === pick;
       const next = won ? amt * (colour ? 2 : 4) : 0;
-      store.balance += next - amt;
+      v.wallet.balance += next - amt;
       st.won += next - amt;
       st.gnet += next - amt;
       st.gambles++;

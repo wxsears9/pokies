@@ -9,7 +9,7 @@ const JP_ORDER = ['grand', 'maxi', 'major', 'minor', 'mini'];
 
 const icon = (m, id) => `<span class="pt-sym">${symHTML(m, id, {})}</span>`;
 
-function featureText(m, f) {
+export function featureText(m, f) {
   const d = m.def, s = (id) => symText(m, id);
   switch (f.type) {
     case 'holdspin': return `${f.trigger} or more ${s(f.sym) || 'cash symbols'} start <b>Hold &amp; Spin</b>. They lock in place and you get 3 respins. Every new one that lands also locks and resets the respins to 3. Each shows a cash prize or a jackpot. Fill all ${d.reels * d.rows} spots to win the <b>GRAND</b>.${f.extra ? ' A <b>Golden Koi ×2</b> can land during the feature and doubles every coin.' : ''}`;
@@ -72,7 +72,7 @@ export function openInfo(v) {
   const modal = document.createElement('div');
   modal.className = 'modal';
   modal.innerHTML = `<div class="sheet" style="--accent:${d.theme.accent};--bg2:${d.theme.bg2}">
-    <header><span class="micon">${d.icon}</span><div><h3>${d.name}</h3><p>${d.tagline}</p></div><button class="close" aria-label="Close">✕</button></header>
+    <header><span class="micon">${d.icon}</span><div><h3>${d.name} <small class="like">(like ${d.like})</small></h3><p>${d.tagline}</p></div><button class="close" aria-label="Close">✕</button></header>
     <div class="facts">
       <div><small>Return to player</small><b>${(d.rtp * 100).toFixed(1)}%</b></div>
       <div><small>Volatility</small><b>${VOL[d.vol]}</b></div>

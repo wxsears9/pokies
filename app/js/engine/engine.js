@@ -470,6 +470,32 @@ export function playSpin(m, ctx) {
   return spinOnce(m, ctx, { mode: 'base' });
 }
 
+// ───────── bought features ─────────
+// Features a player can buy straight away, and their names on the buy screen.
+export const BUY_NAMES = { holdspin: 'Hold & Spin', rush: 'Rhino Rampage', board: 'Star Board', zone: 'Cash Zone', freespins: 'Free Games', wheel: 'Wheel Bonus' };
+export const buyable = (m) => m.feats.filter((f) => BUY_NAMES[f.type]).map((f) => f.type);
+// Did this spin start that feature itself (not one nested inside another)? A free-games choice counts as free games.
+export const startsFeature = (res, type) => res.feats.some((f) => f.type === type) || (type === 'freespins' && !!res.pending);
+// A bought spin is an ordinary spin that starts the feature: spins are played until one does, so everything that
+// follows (the feature, its prizes, any line wins on that spin) is exactly what that trigger would give anyway.
+export function buySpin(m, ctx, type, tries = 5_000_000) {
+  for (let i = 0; i < tries; i++) {
+    const res = playSpin(m, ctx);
+    if (startsFeature(res, type)) return res;
+  }
+  return null;
+}
+
+// Feature mode: each spin has a 1 in n chance of starting one of the machine's features (picked evenly), and the other
+// spins start none, so the chance is exactly what was asked for. Machines without features play as normal.
+export function featureSpin(m, ctx, n) {
+  const types = buyable(m);
+  if (types.length && ctx.rng.int(n) === 0) return buySpin(m, ctx, types[ctx.rng.int(types.length)]);
+  let res;
+  do res = playSpin(m, ctx); while (types.some((t) => startsFeature(res, t)));
+  return res;
+}
+
 // Free games where the player picks an option (Lucky Panda)
 export function resolveChoice(m, ctx, pending, optIdx) {
   const f = m.byType.freespins;

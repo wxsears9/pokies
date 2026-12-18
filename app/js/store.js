@@ -6,6 +6,7 @@ export const TOP_UP = 100000;
 const OLD_BETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10];
 export const SPEEDS = { min: 0.25, max: 4 };
 
+const noStats = () => ({ spins: 0, bet: 0, won: 0, best: 0, feats: 0, jackpots: 0, last: 0 });
 function fresh() {
   return { v: 1, balance: START_BALANCE, muted: false, settings: { speed: 1, look: 'cabinet' }, machines: {}, stats: {}, topups: 0, created: Date.now() };
 }
@@ -33,7 +34,28 @@ export const store = {
     if (ms.bet != null && ms.denom == null) { ms.oldTotal = Math.round(OLD_BETS[ms.bet] * 100); delete ms.bet; }
     return ms;
   },
-  stat(id) { return (S.stats[id] ??= { spins: 0, bet: 0, won: 0, best: 0, feats: 0, jackpots: 0, last: 0 }); },
+  stat(id) { return (S.stats[id] ??= noStats()); },
+  get featureMode() { return (S.fmode ??= { on: false, n: 5, balance: START_BALANCE, jpc: {} }); },
+  // What a machine plays with: the credit, jackpot levels and stats. In feature mode all three are separate, and the
+  // stats are thrown away. A machine keeps the wallet it opened with, so a spin always settles where it was paid from.
+  wallet(feature = this.featureMode.on) {
+    if (!feature) return {
+      feature: 0,
+      get balance() { return store.balance; },
+      set balance(c) { store.balance = c; },
+      stat: (id) => store.stat(id),
+      jpc: (id) => (store.machine(id).jpc ??= {}),
+      topUp: () => store.topUp(),
+    };
+    return {
+      feature: this.featureMode.n,
+      get balance() { return store.featureMode.balance; },
+      set balance(c) { store.featureMode.balance = Math.round(c); },
+      stat: () => noStats(),
+      jpc: (id) => (store.featureMode.jpc[id] ??= {}),
+      topUp: () => { store.featureMode.balance += TOP_UP; store.save(); },
+    };
+  },
   allStats() { return S.stats; },
   topUp() { S.balance += TOP_UP; S.topups++; this.save(); },
   resetStats() { S.stats = {}; S.topups = 0; this.save(); },

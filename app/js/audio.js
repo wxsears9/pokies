@@ -1,8 +1,20 @@
 // Sound effects, synthesised with Web Audio so nothing needs downloading.
-let ac = null, out = null, muted = false, noiseBuf = null;
+// Test mute: open with ?mute=1 and no sound plays in this tab, reloads included (?mute=0 turns it off).
+// Sounds that would have played are listed in window.__mutedSounds, so a test can still check them.
+const TEST_MUTE = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('mute');
+    if (q === '1') sessionStorage.setItem('testMute', '1');
+    if (q === '0') sessionStorage.removeItem('testMute');
+    return sessionStorage.getItem('testMute') === '1';
+  } catch { return false; }
+})();
+if (TEST_MUTE) { window.__mutedSounds = []; console.info('Test mute is on: no sound will play (?mute=0 to undo).'); }
+
+let ac = null, out = null, muted = TEST_MUTE, noiseBuf = null;
 
 export function setMuted(v) {
-  muted = !!v;
+  muted = !!v || TEST_MUTE;
   if (out) out.gain.value = muted ? 0 : 0.55;
 }
 
@@ -97,3 +109,5 @@ export const sfx = {
   boost: () => tone(500, 0.3, { to: 1500, type: 'sawtooth', vol: 0.05 }),
   lose: () => { [67, 63, 58].forEach((n, i) => tone(hz(n), 0.32, { at: i * 0.16, vol: 0.09, type: 'triangle' })); },
 };
+
+if (TEST_MUTE) for (const k of Object.keys(sfx)) { const f = sfx[k]; sfx[k] = (...a) => { window.__mutedSounds.push(k); return f(...a); }; }
