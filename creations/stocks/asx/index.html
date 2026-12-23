@@ -1,0 +1,690 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ASX 200 Stock Picker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1D4F8C">
+<script>/* offline copy: stands in for Claude's download feature, saving files straight to this device */
+if(!window.claude)window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}}:null};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('../../sw.js',{scope:'../../'}).catch(()=>{});</script>
+
+<style>
+/* Layout: a ledger. Summary strip of the rates that set the hurdles, then two ranked ledgers (long-term, speculating); a side sheet holds one company's line-by-line audit. */
+:root{
+  --bg:#F2F5F3; --surface:#FFFFFF; --ink:#14201B; --muted:#586860; --line:#D5DDD8; --wash:#E6ECE8;
+  --accent:#1D4F8C; --accent-ink:#FFFFFF;
+  --good:#1B7A4B; --mid:#96640B; --bad:#B23A30;
+  --t:#6444B4; --b:#0D7379; --m:#B0501A;
+  --serif:"IBM Plex Serif",Georgia,serif; --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0F1614; --surface:#18211E; --ink:#E6EEEA; --muted:#97A79F; --line:#2B3733; --wash:#202B27;
+  --accent:#86B7F2; --accent-ink:#0B1420; --good:#5CC48E; --mid:#E2B455; --bad:#F27F73; --t:#B7A2F2; --b:#62CDD3; --m:#F2A56B; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0F1614; --surface:#18211E; --ink:#E6EEEA; --muted:#97A79F; --line:#2B3733; --wash:#202B27;
+  --accent:#86B7F2; --accent-ink:#0B1420; --good:#5CC48E; --mid:#E2B455; --bad:#F27F73; --t:#B7A2F2; --b:#62CDD3; --m:#F2A56B; color-scheme:dark }
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:28px} h2{font-size:21px} h3{font-size:16px}
+p{margin:0} a{color:var(--accent)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:13px}
+.label{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.head .t{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:720px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:6px;padding:9px 14px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.dl{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
+.rates div{padding:10px 14px 10px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.rates b{font-family:var(--mono);font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs a{padding:9px 13px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+section.view{display:flex;flex-direction:column;gap:16px}
+.lede{max-width:70ch}
+.recipe{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13.5px;color:var(--muted)}
+.recipe b{color:var(--ink)}
+
+.top5{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
+.top5 button{all:unset;cursor:pointer;padding:12px 14px;display:flex;flex-direction:column;gap:3px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0;min-width:0}
+.top5 button:hover{background:var(--wash)}
+.top5 .tk{font-family:var(--mono);font-weight:600;font-size:16px}
+.top5 .why{font-size:13px;color:var(--muted)}
+
+.controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.controls input,.controls select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-width:0}
+.controls input{flex:1 1 180px;max-width:280px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;font-weight:500;font-size:13.5px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.count{margin-left:auto;font-size:13px;color:var(--muted)}
+
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--wash);position:sticky;top:0}
+th button{all:unset;cursor:pointer} th button:hover{color:var(--ink)} th[aria-sort] button{color:var(--ink)}
+td.l,th.l{text-align:left}
+tbody tr{cursor:pointer} tbody tr:hover{background:var(--wash)} tbody tr:last-child td{border-bottom:0}
+td.co{white-space:normal;min-width:170px;max-width:260px}
+td.co b{font-family:var(--mono)} td.co span{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+.bar{display:inline-grid;grid-template-columns:38px 64px;gap:8px;align-items:center}
+.bar i{height:7px;border-radius:2px;background:var(--wash);display:block;position:relative;overflow:hidden}
+.bar i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--accent)}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:4px;padding:1px 7px;border:1px solid currentColor}
+.tag.T{color:var(--t)} .tag.B{color:var(--b)} .tag.M{color:var(--m)}
+.good{color:var(--good)} .mid{color:var(--mid)} .bad{color:var(--bad)}
+.more{align-self:center}
+
+.sheet-bg{position:fixed;inset:0;background:rgba(8,14,12,.45);z-index:20}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:min(600px,100%);background:var(--surface);z-index:21;overflow-y:auto;border-left:1px solid var(--line);
+  padding:calc(18px + env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) 18px;display:flex;flex-direction:column;gap:16px}
+.sheet header{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+.sheet .about{font-size:15.5px;max-width:62ch}
+.sheet .x{background:var(--wash);border:0;border-radius:6px;padding:6px 11px;cursor:pointer;font-weight:600}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px}
+.kv div{display:flex;flex-direction:column;min-width:0} .kv b{font-family:var(--mono);font-size:16px;font-variant-numeric:tabular-nums}
+.sheet ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.audit{border-top:2px solid var(--ink)}
+.audit .row{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.audit .row .rule{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.audit .row.long{grid-template-columns:1fr} .audit .row.long .v{text-align:left;max-width:none}
+.audit .v{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;max-width:360px;overflow-wrap:anywhere}
+.pill{font-size:11.5px;font-weight:600;border-radius:4px;padding:1px 7px;margin-left:8px}
+.pill.g1{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.pill.g5{background:color-mix(in srgb,var(--mid) 18%,transparent);color:var(--mid)}
+.pill.g0{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.pill.gn{background:var(--wash);color:var(--muted)}
+.links{display:flex;flex-wrap:wrap;gap:6px 16px}
+svg.spark{width:100%;height:70px;display:block}
+
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px 32px}
+.cols>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.prose{display:flex;flex-direction:column;gap:10px;max-width:72ch}
+.prose ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+.secbar{display:inline-block;height:8px;background:var(--accent);border-radius:2px;vertical-align:middle}
+.secbar.neg{background:var(--bad)}
+.report{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:22px clamp(16px,4vw,40px);display:flex;flex-direction:column;gap:12px;min-width:0}
+.report h2{margin-top:14px;padding-top:14px;border-top:2px solid var(--ink)} .report h3{margin-top:8px}
+.report ul{margin:0;padding-left:20px} .report p,.report li{max-width:76ch}
+.report .rt{overflow-x:auto} .report table th{position:static}
+.rbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:10px 0;z-index:5;border-bottom:1px solid var(--line)}
+.rbar .grow{flex:1 1 0}
+.in-report .head,.in-report .rates{display:none}
+a.btn,a.chip{text-decoration:none;display:inline-block}
+a.chip{color:var(--ink)} a.btn.ghost{color:var(--accent)}
+.btn[disabled]{opacity:.5;cursor:default}
+.co-report td,.co-report th{text-align:left;white-space:normal;vertical-align:top}
+.co-report table{min-width:540px}
+.co-report td:first-child{min-width:130px}
+.co-report .hist table{min-width:760px;font-size:13px}
+.co-report .hist td,.co-report .hist th{text-align:right;vertical-align:bottom}
+.co-report .hist td{white-space:nowrap;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.co-report .hist th{white-space:normal;min-width:64px}
+.co-report .hist td:first-child,.co-report .hist th:first-child{text-align:left;min-width:78px}
+.co-report .hist td[title]{cursor:help}
+#hist-box p.small{margin:8px 0}
+.aibox{background:var(--wash);border-radius:6px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.aibox:empty{display:none}
+.aibox h2{margin:0;padding:0;border:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.lk{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.lk:focus-visible{outline:2px solid var(--accent);outline-offset:2px} .lk.bad{color:var(--bad)}
+.mv{font-size:11px;font-family:var(--mono);margin-left:2px}
+.witem{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.whead{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:16px}
+.witem textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit;resize:vertical;min-height:64px}
+.witem .links{align-items:center}
+table.cmp td,table.cmp th{white-space:normal;vertical-align:top;min-width:170px;max-width:300px}
+table.cmp td:first-child,table.cmp th:first-child{min-width:150px;color:var(--muted)}
+table.cmp tbody tr{cursor:default} table.cmp tbody tr:hover{background:transparent}
+table.cmp tr.sec td{background:var(--wash);font-family:var(--serif);font-weight:600;color:var(--ink);font-size:15px}
+table.cmp td.best{font-weight:600;box-shadow:inset 3px 0 0 var(--good)}
+table.fd tr.sec td{background:var(--wash);font-family:var(--serif);font-weight:600;color:var(--ink);font-size:15px;white-space:normal}
+table.fd td.co{min-width:220px;max-width:340px}
+#track .cols{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+#track .cols table td.co{min-width:120px}
+#track .cols table th,#track .cols table td{padding:7px 6px}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;max-width:86ch}
+@media (max-width:640px){ h1{font-size:23px} .opt{display:none} th,td{padding:8px 7px} .bar{grid-template-columns:34px 36px} .dl{align-items:flex-start} }
+@media (prefers-reduced-motion:no-preference){ .sheet{animation:in .16s ease-out} @keyframes in{from{transform:translateX(24px)}to{transform:none}} }
+</style>
+
+<div class="wrap">
+  <div class="head">
+    <div class="t">
+      <span class="label" id="asof">S&amp;P/ASX 200 snapshot</span>
+      <h1>Two-Book Stock Picker: ASX 200</h1>
+      <p class="muted">Every S&amp;P/ASX 200 company scored against the rules in Mary Buffett's <i>Warren Buffett and the Interpretation of Financial Statements</i> and Joel Greenblatt's <i>The Big Secret for the Small Investor</i>. A rules-based screen for research, not personal financial advice.</p>
+    </div>
+    <div class="dl">
+      <a class="btn ghost" href="../sp500/">Go to the S&amp;P 500 page &rarr;</a>
+      <button class="btn" id="dlbtn" hidden>Download written report</button>
+      <span class="small muted" id="dlmsg" role="status"></span>
+    </div>
+  </div>
+
+  <div class="rates" id="rates"></div>
+
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#long-term">Long-term</a>
+    <a href="#speculating">Speculating</a>
+    <a href="#dividends">Dividends</a>
+    <a href="#funds">Index funds</a>
+    <a href="#track">Track record</a>
+    <a href="#watchlist">Watchlist<span id="wcount"></span></a>
+    <a href="#compare">Compare</a>
+    <a href="#backdrop">Market backdrop</a>
+    <a href="#method">Method &amp; sources</a>
+    <a href="#report">Written report</a>
+  </nav>
+
+  <section class="view" id="v-long-term" hidden>
+    <div class="prose">
+      <h2>Long-term: durable businesses at a sensible price</h2>
+      <p class="lede">Buffett's test is whether the financial statements show a lasting competitive advantage. Greenblatt's test is whether the price gives you a return worth the risk. A company ranks high here only if it does well on both.</p>
+    </div>
+    <div class="recipe"><span><b>65%</b> durability: up to 15 statement tests from the Buffett book</span><span><b>35%</b> price: Greenblatt earnings yield, ranked against the index</span><span>Halved price credit when P/E is 40 or more, the book's sell signal</span></div>
+    <div class="top5" id="lt-top"></div>
+    <div class="controls">
+      <input id="lt-q" type="search" placeholder="Search company or ticker" aria-label="Search long-term list">
+      <select id="lt-sec" aria-label="Sector"></select>
+      <span class="count" id="lt-count"></span>
+    </div>
+    <div class="scroll"><table id="lt-table"></table></div>
+    <button class="btn ghost more" id="lt-more"></button>
+  </section>
+
+  <section class="view" id="v-speculating" hidden>
+    <div class="prose">
+      <h2>Speculating: turnarounds first, then bargains and momentum</h2>
+      <p class="lede">Higher-risk ideas with a shorter horizon. Half the blended score looks for what Buffett calls a good business with a solvable problem: price knocked down, profits depressed, enough financial strength to get through it. The rest is split between Greenblatt-style bargains and momentum, which neither book covers.</p>
+    </div>
+    <div class="recipe"><span><b>50%</b> turnaround</span><span><b>25%</b> bargain</span><span><b>25%</b> momentum</span><span>Pick a type to rank by that score alone</span></div>
+    <div class="top5" id="sp-top"></div>
+    <div class="controls">
+      <div class="chips" id="sp-chips" role="group" aria-label="Type of speculation">
+        <button class="chip" data-k="spec" aria-pressed="true">Blend</button>
+        <button class="chip" data-k="T" aria-pressed="false">Turnarounds</button>
+        <button class="chip" data-k="B" aria-pressed="false">Bargains</button>
+        <button class="chip" data-k="M" aria-pressed="false">Momentum</button>
+      </div>
+      <input id="sp-q" type="search" placeholder="Search company or ticker" aria-label="Search speculating list">
+      <select id="sp-sec" aria-label="Sector"></select>
+      <span class="count" id="sp-count"></span>
+    </div>
+    <div class="scroll"><table id="sp-table"></table></div>
+    <button class="btn ghost more" id="sp-more"></button>
+  </section>
+
+  <section class="view" id="v-dividends" hidden><div id="dividends" class="view"></div></section>
+  <section class="view" id="v-funds" hidden><div id="funds" class="view"></div></section>
+  <section class="view" id="v-track" hidden><div id="track" class="view"></div></section>
+  <section class="view" id="v-watchlist" hidden><div id="watch" class="view"></div></section>
+  <section class="view" id="v-compare" hidden><div id="compare" class="view"></div></section>
+  <section class="view" id="v-changes" hidden><div id="changes" class="view"></div></section>
+  <section class="view" id="v-backdrop" hidden><div id="backdrop" class="view"></div></section>
+  <section class="view" id="v-method" hidden><div id="method" class="view"></div></section>
+  <section class="view" id="v-report" hidden>
+    <p class="muted small">This is the same report the download button saves. It is built from the numbers on this page.</p>
+    <article class="report" id="report"></article>
+  </section>
+
+  <section class="view" id="v-company" hidden>
+    <div class="rbar">
+      <a href="#long-term" id="rb-back">&larr; Back to the list</a>
+      <div class="chips" role="group" aria-label="Which report">
+        <a class="chip" id="rb-lt" href="#long-term" aria-pressed="false">Long-term</a>
+        <a class="chip" id="rb-sp" href="#speculating" aria-pressed="false">Speculating</a>
+      </div>
+      <button class="chip" id="rb-watch" data-watch="" aria-pressed="false">Add to watchlist</button>
+      <span class="grow"></span>
+      <button class="btn" id="rb-docx" hidden>Download Word</button>
+      <button class="btn" id="rb-pdf" hidden>Download PDF</button>
+    </div>
+    <span class="small muted" id="rb-msg" role="status"></span>
+    <article class="report co-report" id="co-report"></article>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</div>
+<div id="sheet-root"></div>
+
+<script src="data.js"></script>
+<script src="news.js"></script>
+<script src="report.js"></script>
+<script src="extras.js"></script>
+<script src="income.js"></script>
+<script>
+const D = window.DATA, META = D.meta, CO = D.co;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nn = x => x !== null && x !== undefined;
+const pc = (x, d = 1) => nn(x) ? (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(d)) + '%' : '–';
+const sg = (x, d = 1) => nn(x) ? (x > 0 ? '+' : x < 0 ? '−' : '') + pc(Math.abs(x), d) : '–';
+const nf = (x, d = 1) => nn(x) ? x.toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d}) : '–';
+const usd = x => nn(x) ? 'A$' + nf(x, 2) : '–';
+const cap = x => x >= 1000 ? 'A$' + nf(x / 1000, 2) + 'tn' : 'A$' + nf(x, 1) + 'bn';
+const dlong = s => { if (!s) return '–'; const [y, m, d] = s.split('-').map(Number); return d + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1] + ' ' + y; };
+const SP = {level: nf(META.sp.level, 2), ytd: META.sp.ytd, date: dlong(META.sp.date), year: META.sp.date.slice(0, 4)};
+const BK = META.back || {}, RISING = BK.rates_direction === 'rising';
+
+/* ---------- ranks ---------- */
+function rankBy(key, field) { [...CO].sort((a, b) => b[key] - a[key]).forEach((c, i) => c[field] = i + 1); }
+rankBy('lt', 'rLT'); rankBy('spec', 'rSpec'); rankBy('T', 'rT'); rankBy('B', 'rB'); rankBy('M', 'rM');
+const BY = Object.fromEntries(CO.map(c => [c.s, c]));
+const TYPE = {T: 'Turnaround', B: 'Bargain', M: 'Momentum'};
+
+/* ---------- the 15 statement tests ---------- */
+const TESTS = [
+ {id:'eps', name:'Earnings per share trend', ch:'ch. 19–20', rule:'Rising over the record with no loss year. A fall of more than 5% counts as a down year: none is allowed in a record of up to five years, one in six or seven, two in eight to ten. One more than that earns half credit. Counts double in the score.',
+  val:(v,g,c)=> { const tail = nn(v) ? '  (' + sg(v) + ' a year)' : '';
+    if (c.e10) return (c.hb === 'ni' ? 'Net income, $bn: ' + c.e10.map(e => nf(e, Math.abs(e) >= 10 ? 1 : 2)).join(' → ') : c.e10.map(e => e.toFixed(2)).join(' → ')) + tail;
+    return c.eps ? c.eps.map(e => e.toFixed(2)).join(' → ') + tail : '–'; }},
+ {id:'gm', name:'Gross profit margin', ch:'ch. 10', rule:'40% or better points to a durable advantage; under 20% is a fiercely competitive business.', val:v=>pc(v)},
+ {id:'sga', name:'Overheads (SG&A) as a share of gross profit', ch:'ch. 12', rule:'Under 30% is fantastic; 30–80% can still be fine; near 100% is poor.', val:v=>pc(v)},
+ {id:'rd', name:'Research spending as a share of gross profit', ch:'ch. 13', rule:'Heavy R&D puts the advantage at risk. The book gives no cut-off beyond Intel at 30%; the 10% and 30% lines are mine.', val:v=>pc(v)},
+ {id:'dep', name:'Depreciation as a share of gross profit', ch:'ch. 14', rule:'Lower is better; the book\'s good examples run 6–8%. The 10% and 20% lines are mine.', val:v=>pc(v)},
+ {id:'int', name:'Interest as a share of operating income', ch:'ch. 15', rule:'Under 15% for the strongest businesses. Up to 30% earns half credit.', val:v=> v >= 999 ? 'Operating loss' : pc(v)},
+ {id:'nm', name:'Net profit margin', ch:'ch. 19', rule:'Over 20% is a strong sign; under 10% suggests no lasting advantage.', val:v=>pc(v)},
+ {id:'ltd', name:'Years of profit needed to repay long-term debt', ch:'ch. 40', rule:'Three to four years or less.', val:(v,g)=> !nn(v) ? 'No profit to repay it' : v === 0 ? 'No long-term debt' : nf(v)+' years'},
+ {id:'de', name:'Debt to shareholders\' equity, adding back treasury stock', ch:'ch. 42', rule:'Below 0.80.', val:(v,g)=> nn(v) ? nf(v,2) : 'Negative equity'},
+ {id:'pref', name:'Preferred stock', ch:'ch. 44', rule:'Durable businesses tend to have none.', val:v=> v ? 'Has some' : 'None'},
+ {id:'re', name:'Retained earnings', ch:'ch. 45', rule:'Growing over the period.', val:(v,g)=> nn(v) ? sg(v)+' a year' : g ? 'Growing' : 'Shrinking or in deficit'},
+ {id:'buy', name:'Share buybacks', ch:'ch. 46 & 52', rule:'Treasury stock on the balance sheet and a shrinking share count.', val:(v,g)=> !nn(v) ? '–' : 'Share count '+(v<0?'down ':'up ')+pc(Math.abs(v))},
+ {id:'roe', name:'Return on shareholders\' equity', ch:'ch. 47–48', rule:'High; the book\'s examples run 24–34%. The 20% and 12% lines are mine.', val:(v,g)=> nn(v) ? pc(v) : g ? 'Negative equity, steady profits' : 'Negative equity, losses'},
+ {id:'capex', name:'Capital spending as a share of profit', ch:'ch. 51', rule:'Under 50% is a good place to look; under 25% is better still.', val:(v,g)=> nn(v) ? pc(v) : 'No cumulative profit'},
+ {id:'cash', name:'Cash against total debt', ch:'ch. 24', rule:'Lots of cash and little debt. Cash at least equal to debt passes; half earns half credit (lines are mine).', val:v=> v >= 99 ? 'No debt' : nf(v,2)+'× debt'},
+];
+const TMAP = Object.fromEntries(TESTS.map(t => [t.id, t]));
+function tally(c) { let p = 0, h = 0, f = 0; for (const t of TESTS) { const g = c.t[t.id][1]; if (g === null) continue; if (g === 1) p++; else if (g === 0) f++; else h++; } return {p, h, f, n: p + h + f}; }
+
+/* ---------- cross-check against the ASX's own figures ---------- */
+function xcSummary(c) {
+  const x = c.xc; if (!x) return 'Not cross-checked: the ASX feed has no figures for this company.';
+  const n = x.y.length, cnt = (i, k) => x.y.filter(y => y[i] === k).length;
+  const part = (lab, i) => { const cl = cnt(i, 'c'), d = cnt(i, 'd'), no = cnt(i, 'n'); return `${lab} agrees in ${cnt(i, 'a')} of ${n} years` + (cl ? `, is close in ${cl}` : '') + (d ? `, differs in ${d}` : '') + (no ? `, has no ASX figure in ${no}` : ''); };
+  const dropped = TESTS.filter(t => c.t[t.id][3] === 'X').length;
+  return `Checked against the ASX's own figures: ${part('net income', 6)}; ${part('revenue', 3)}; ${x.sh === 'a' && x.mc === 'a' ? 'shares on issue and market value agree' : 'shares on issue or market value could not be compared'}.` + (dropped ? ` ${dropped} test${dropped === 1 ? ' rests' : 's rest'} on a year where the sources differ, so ${dropped === 1 ? 'it counts' : 'they count'} as a neutral half mark.` : '');
+}
+
+/* ---------- plain-English reasons ---------- */
+function strengths(c) {
+  const t = c.t, out = [], G = id => t[id][1], V = id => t[id][0];
+  if (G('eps') === 1) { const w = c.hb === 'ni' ? 'Net income' : 'Earnings per share', d = c.ed || [0, c.hy - 1, 0, 0], e = c.e10 || c.eps, fm = x => 'A$' + nf(x, 2);
+    const gr = !nn(V('eps')) ? '' : V('eps') <= 40 || !e ? `, about ${pc(V('eps'),0)} a year` : `, from ${fm(e[0])} to ${fm(e[e.length - 1])}`;
+    out.push(d[2] === 0 ? `${w} rose or held in every one of ${d[1] + 1} years${gr}` : `${w} rose over ${d[1] + 1} years with ${d[2]} down year${d[2] === 1 ? '' : 's'}${gr}`); }
+  if (G('gm') === 1) out.push(`Gross margin averages ${pc(V('gm'),0)}, above the book's 40% line`);
+  if (G('roe') === 1) out.push(nn(V('roe')) ? `Earns ${pc(V('roe'),0)} a year on shareholders' equity` : 'Steady profits on negative equity, which the book reads as a sign of strength');
+  if (G('nm') === 1) out.push(`Keeps ${pc(V('nm'),0)} of sales as net profit`);
+  if (G('ltd') === 1) out.push(V('ltd') === 0 ? 'Carries no long-term debt' : `Could repay long-term debt with ${nf(V('ltd'))} years of profit`);
+  if (G('int') === 1) out.push(`Interest takes only ${pc(V('int'),0)} of operating income`);
+  if (G('capex') === 1) out.push(`Needs only ${pc(V('capex'),0)} of profit for capital spending`);
+  if (G('sga') === 1) out.push(`Overheads use just ${pc(V('sga'),0)} of gross profit`);
+  if (G('buy') === 1) out.push(`Buying back shares: count down ${pc(Math.abs(V('buy')))} over the period`);
+  if (G('cash') === 1) out.push('Holds at least as much cash as debt');
+  return out;
+}
+function weaknesses(c) {
+  const t = c.t, out = [], G = id => t[id][1], V = id => t[id][0];
+  if (G('eps') === 0) out.push(c.loss ? `Had ${c.ed && c.ed[3] > 1 ? c.ed[3] + ' loss years' : 'a loss year'} in the ${c.hy}-year record` : c.hb === 'ni' ? 'Net income has not risen consistently' : 'Earnings per share have not risen consistently');
+  if (G('gm') === 0) out.push(`Gross margin of ${pc(V('gm'),0)} is below the book's 20% floor`);
+  if (G('nm') === 0) out.push(`Net margin of ${pc(V('nm'),0)} is under 10%`);
+  if (G('roe') === 0) out.push(nn(V('roe')) ? `Return on equity is only ${pc(V('roe'),0)}` : 'Negative equity alongside losses');
+  if (G('ltd') === 0) out.push(nn(V('ltd')) ? `Long-term debt equals ${nf(V('ltd'))} years of profit` : 'Has debt but no profit to repay it');
+  if (G('int') === 0) out.push(V('int') >= 999 ? 'Operating losses, so interest is not covered' : `Interest takes ${pc(V('int'),0)} of operating income`);
+  if (G('de') === 0) out.push(nn(V('de')) ? `Liabilities are ${nf(V('de'),1)}× adjusted equity` : 'Liabilities exceed adjusted equity');
+  if (G('capex') === 0) out.push(nn(V('capex')) ? `Capital spending eats ${pc(V('capex'),0)} of profit` : 'Capital spending with no cumulative profit');
+  if (G('rd') === 0) out.push(`Spends ${pc(V('rd'),0)} of gross profit on research`);
+  if (G('re') === 0) out.push('Retained earnings are shrinking or in deficit');
+  if (G('pref') === 0) out.push('Has preferred stock outstanding');
+  return out;
+}
+function priceLine(c) {
+  if (!nn(c.ptr)) return 'No profit to price against.';
+  const clears = c.ptr >= META.hurdle;
+  let s = `At ${usd(c.price)} the pre-tax return is ${pc(c.ptr)}, which ${clears ? 'clears' : 'falls short of'} Greenblatt's ${pc(META.hurdle,0)} hurdle`;
+  if (nn(c.ey) && c.ey > 0) s += `; earnings yield of ${pc(c.ey)} is cheaper than ${c.eyp}% of the index`;
+  s += '.';
+  if (nn(c.pe) && c.pe >= 40) s += ` P/E of ${nf(c.pe,0)} is above the book's sell signal of 40.`;
+  return s;
+}
+function ltWhy(c) {
+  const s = strengths(c), w = weaknesses(c), out = s.slice(0, 4).map(x => x + '.');
+  if (w.length) out.push('Against it: ' + w.slice(0, 2).map(x => x.charAt(0).toLowerCase() + x.slice(1)).join('; ') + '.');
+  out.push(priceLine(c));
+  if (c.napp < 10) out.push(`Only ${c.napp} of 15 tests apply${c.fin ? ' to a bank, insurer or other financial company' : ''}, so the durability score is pulled towards the middle.`);
+  
+  return out;
+}
+function ltShort(c) { const s = strengths(c); return (s[0] || 'Mixed statement record') + '. ' + (nn(c.ptr) ? `Pre-tax return ${pc(c.ptr)}.` : ''); }
+
+function specWhy(c) {
+  const out = [];
+  if (c.dd >= 10) out.push(`Shares are ${pc(c.dd,0)} below their 52-week high of ${usd(c.hi)}.`);
+  else out.push(`Shares are within ${pc(c.dd,0)} of their 52-week high.`);
+  if (c.nit < 0) out.push('Loss-making in the latest fiscal year.');
+  else if (nn(c.edrop) && c.edrop >= 10) out.push(`Latest-year profit is ${pc(c.edrop,0)} below its best year of the last four.`);
+  if (nn(c.mgap) && c.mgap >= 1 && nn(c.opm)) out.push(`Operating margin is ${pc(c.opm)} against ${pc(c.opmh)} in earlier years, so there is room to recover.`);
+  const rec = [];
+  if (nn(c.revg) && c.revg > 0) rec.push(`revenue up ${pc(c.revg,0)} on the year before`);
+  if (c.opiup) rec.push('operating profit higher than the year before');
+  if (nn(c.debtchg) && c.debtchg < -3) rec.push(`debt cut ${pc(Math.abs(c.debtchg),0)} in a year`);
+  if (c.oneoff >= 1.5) rec.push(`one-off charges worth ${pc(c.oneoff)} of sales, the sort of event the books call solvable`);
+  if (rec.length) out.push('Signs of repair: ' + rec.join('; ') + '.');
+  if (nn(c.ey) && c.ey > 0) out.push(`Earnings yield ${pc(c.ey)}, cheaper than ${c.eyp}% of the index.`);
+  if (c.type === 'M' || c.M >= 70) out.push(`Momentum: ${sg(c.r12,0)} over a year${nn(c.r6) ? ', ' + sg(c.r6,0) + ' over six months' : ''}. Momentum is outside both books.`);
+  return out;
+}
+function risks(c) {
+  const out = [];
+  if (c.nit < 0) out.push('No profit in the latest fiscal year');
+  if (!c.fin && nn(c.cover) && c.cover < 3) out.push(`Thin interest cover (${nf(c.cover)}×)${RISING ? ' with rates rising' : ''}`);
+  if (c.curdebt > c.cash && c.curdebt > 0) out.push(`Debt due within a year (A$${nf(c.curdebt)}bn) exceeds cash (A$${nf(c.cash)}bn)`);
+  if (nn(c.pe) && c.pe >= 40) out.push(`P/E of ${nf(c.pe,0)}`);
+  if (c.dur_raw < 40) out.push('Weak long-term statement record');
+  if (c.hy < 5) out.push(`Only ${c.hy} years of earnings history on record`);
+  return out;
+}
+function specShort(c, k) {
+  if (k === 'M') return `${sg(c.r12,0)} in a year; revenue ${sg(c.revg,0)}.`;
+  if (k === 'B') return `Earnings yield ${pc(c.ey)}; ${pc(c.dd,0)} off its high.`;
+  const e = c.nit < 0 ? 'loss-making' : nn(c.edrop) && c.edrop >= 10 ? `profit ${pc(c.edrop,0)} below peak` : 'margins below history';
+  return `${pc(c.dd,0)} off its high; ${e}.`;
+}
+
+/* ---------- source links ---------- */
+function links(c) {
+  return [
+    ['ASX announcements and annual reports', `https://www.asx.com.au/markets/company/${c.s}`],
+    ['Statements on Yahoo Finance', `https://finance.yahoo.com/quote/${c.s}.AX/financials/`],
+  ];
+}
+const a = (t, u) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+
+/* ---------- header strip ---------- */
+document.getElementById('asof').textContent = `S&P/ASX 200 snapshot · prices to ${dlong(META.px_date)} · ${META.n} companies`;
+document.getElementById('rates').innerHTML = [
+  ['Australian 10-year bond', pc(META.teny, 2), META.teny < 6 ? 'Below 6%, so Greenblatt\'s 6% floor applies' : 'Above 6%, so it sets the hurdle'],
+  ['A-rated corporate bonds', pc(META.aaa, 2), 'Stand-in for Buffett\'s "equity bond" yardstick'],
+  ['Hurdle to beat', pc(META.hurdle, 0), `${META.beat} of ${META.n} companies clear it pre-tax`],
+  ['S&P/ASX 200', SP.level, `${SP.ytd >= 0 ? 'Up' : 'Down'} ${pc(Math.abs(SP.ytd))} in ${SP.year} to ${SP.date}`],
+  ['Typical stock', pc(META.med_dd, 0) + ' off high', `Median one-year move ${sg(META.med_r12, 0)}`],
+].map(([l, v, n]) => `<div><span class="label">${l}</span><b>${v}</b><span class="small muted">${n}</span></div>`).join('');
+document.getElementById('foot').innerHTML = `Statements are the last four annual reports as standardised by Yahoo Finance. Revenue, net income, share counts and market values are cross-checked against the ASX's own company figures; the other lines rest on Yahoo Finance alone. Share prices are from Yahoo Finance. Both were pulled ${dlong(META.built)}. Prices are in Australian dollars; ${META.nfx} companies report in another currency and are converted at the rate on ${dlong(META.sp.date)}. Scores describe the past and the present price; they do not predict returns. This is a screening tool for your own research, not personal financial advice, and I am not a licensed adviser.`;
+
+/* ---------- tables ---------- */
+const sectors = [...new Set(CO.map(c => c.sec))].sort();
+for (const id of ['lt-sec', 'sp-sec']) document.getElementById(id).innerHTML = '<option value="">All sectors</option>' + sectors.map(s => `<option>${esc(s)}</option>`).join('');
+const bar = v => `<span class="bar"><span class="num">${nf(v)}</span><i style="--w:${Math.max(0, Math.min(100, v))}%"></i></span>`;
+const cls = (v, good, bad) => !nn(v) ? '' : v >= good ? 'good' : v <= bad ? 'bad' : '';
+const coCell = c => `<td class="l co"><b>${esc(c.s)}</b> ${esc(c.n)}<span>${esc(c.sec)}</span></td>`;
+
+const LT = {q: '', sec: '', sort: 'lt', dir: -1, show: 25};
+const LTCOLS = [
+  ['rLT', '#', c => c.rLT + moved(c, 0, c.rLT), ''], ['n', 'Company', null, 'l'], ['lt', 'Score', c => bar(c.lt), ''],
+  ['dur', 'Durability', c => { const t = tally(c); return `<span class="num">${nf(c.dur,0)}</span> <span class="small muted">${t.p}/${t.n} pass</span>`; }, ''],
+  ['ey', 'Earnings yield', c => `<span class="num">${pc(c.ey)}</span>`, ''],
+  ['ptr', 'Pre-tax return', c => `<span class="num ${nn(c.ptr) ? (c.ptr >= META.hurdle ? 'good' : c.ptr < META.hurdle / 2 ? 'bad' : '') : ''}">${pc(c.ptr)}</span>`, ''],
+  ['pe', 'P/E', c => `<span class="num ${nn(c.pe) && c.pe >= 40 ? 'bad' : ''}">${nn(c.pe) ? nf(c.pe) : 'loss'}</span>`, 'opt'],
+  ['gbr', 'Greenblatt rank', c => `<span class="num">${nn(c.gbr) ? c.gbr : '–'}</span>`, 'opt'],
+  ['r12', '1-year price', c => `<span class="num ${cls(c.r12, 0.01, -0.01)}">${sg(c.r12, 0)}</span>`, 'opt'],
+];
+const SPS = {q: '', sec: '', key: 'spec', sort: 'spec', dir: -1, show: 25};
+const SPCOLS = () => [
+  [SPS.key === 'spec' ? 'rSpec' : 'r' + SPS.key, '#', c => c[SPS.key === 'spec' ? 'rSpec' : 'r' + SPS.key] + (SPS.key === 'spec' ? moved(c, 1, c.rSpec) : ''), ''], ['n', 'Company', null, 'l'],
+  ['type', 'Strongest as', c => `<span class="tag ${c.type}">${TYPE[c.type]}</span>`, 'l'],
+  [SPS.key, SPS.key === 'spec' ? 'Blend score' : TYPE[SPS.key] + ' score', c => bar(c[SPS.key]), ''],
+  ['dd', 'Off 52-wk high', c => `<span class="num">${pc(c.dd, 0)}</span>`, ''],
+  ['edrop', 'Profit vs peak', c => `<span class="num">${c.nit < 0 ? 'loss' : nn(c.edrop) ? (c.edrop > 0.5 ? '−' + pc(c.edrop, 0) : 'at peak') : '–'}</span>`, ''],
+  ['cover', 'Interest cover', c => `<span class="num ${nn(c.cover) ? (c.cover < 3 ? 'bad' : '') : ''}">${c.fin ? 'n/a' : nn(c.cover) ? (c.cover >= 99 ? 'no debt cost' : nf(c.cover) + '×') : '–'}</span>`, 'opt'],
+  ['ey', 'Earnings yield', c => `<span class="num">${pc(c.ey)}</span>`, 'opt'],
+  ['revg', 'Revenue growth', c => `<span class="num ${cls(c.revg, 0.01, -0.01)}">${sg(c.revg, 0)}</span>`, 'opt'],
+  ['r12', '1-year price', c => `<span class="num ${cls(c.r12, 0.01, -0.01)}">${sg(c.r12, 0)}</span>`, 'opt'],
+];
+function drawTable(st, cols, tableId, countId, moreId) {
+  const q = st.q.trim().toLowerCase();
+  let rows = CO.filter(c => (!st.sec || c.sec === st.sec) && (!q || c.s.toLowerCase().includes(q) || c.n.toLowerCase().includes(q)));
+  const k = st.sort;
+  rows.sort((x, y) => { const av = x[k], bv = y[k]; if (!nn(av) && !nn(bv)) return 0; if (!nn(av)) return 1; if (!nn(bv)) return -1; return (typeof av === 'string' ? av.localeCompare(bv) : av - bv) * st.dir; });
+  const shown = rows.slice(0, st.show);
+  const head = '<thead><tr>' + cols.map(([key, label, , c]) => `<th class="${c}"${key === k ? ` aria-sort="${st.dir < 0 ? 'descending' : 'ascending'}"` : ''}><button data-sort="${key}">${label}${key === k ? (st.dir < 0 ? ' ↓' : ' ↑') : ''}</button></th>`).join('') + '</tr></thead>';
+  const body = shown.map(c => `<tr data-s="${esc(c.s)}" tabindex="0">` + cols.map(([key, , fn, cl]) => key === 'n' ? coCell(c) : `<td class="${cl}">${fn(c)}</td>`).join('') + '</tr>').join('');
+  document.getElementById(tableId).innerHTML = head + '<tbody>' + (body || `<tr><td class="l" colspan="${cols.length}">No company matches that search.</td></tr>`) + '</tbody>';
+  document.getElementById(countId).textContent = `Showing ${shown.length} of ${rows.length}`;
+  const more = document.getElementById(moreId); more.hidden = rows.length <= st.show; more.textContent = `Show ${Math.min(50, rows.length - st.show)} more`;
+}
+const drawLT = () => drawTable(LT, LTCOLS, 'lt-table', 'lt-count', 'lt-more');
+const drawSP = () => drawTable(SPS, SPCOLS(), 'sp-table', 'sp-count', 'sp-more');
+function drawTop(id, key, shortFn) {
+  document.getElementById(id).innerHTML = [...CO].sort((x, y) => y[key] - x[key]).slice(0, 5).map((c, i) =>
+    `<button data-s="${esc(c.s)}"><span class="label">No. ${i + 1}${key !== 'lt' ? ' · ' + TYPE[key === 'spec' ? c.type : key] : ''}</span><span class="tk">${esc(c.s)}</span><span>${esc(c.n)}</span><span class="why">${esc(shortFn(c))}</span></button>`).join('');
+}
+function wire(st, draw, pre, defKey) {
+  document.getElementById(pre + '-q').addEventListener('input', e => { st.q = e.target.value; st.show = 25; draw(); });
+  document.getElementById(pre + '-sec').addEventListener('change', e => { st.sec = e.target.value; st.show = 25; draw(); });
+  document.getElementById(pre + '-more').addEventListener('click', () => { st.show += 50; draw(); });
+  const tb = document.getElementById(pre + '-table');
+  tb.addEventListener('click', e => {
+    const b = e.target.closest('button[data-sort]');
+    if (b) { const k = b.dataset.sort; if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = (k === 'n' || k === 'type' || k.startsWith('r') && k !== 'r12' && k !== 'revg' || k === 'gbr') ? 1 : -1; } draw(); return; }
+    const tr = e.target.closest('tr[data-s]'); if (tr) openSheet(tr.dataset.s, pre);
+  });
+  tb.addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-s]'); if (tr) openSheet(tr.dataset.s, pre); } });
+  document.getElementById(pre + '-top').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) openSheet(b.dataset.s, pre); });
+}
+wire(LT, drawLT, 'lt'); wire(SPS, drawSP, 'sp');
+document.getElementById('sp-chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  SPS.key = SPS.sort = b.dataset.k; SPS.dir = -1; SPS.show = 25;
+  for (const x of document.querySelectorAll('#sp-chips .chip')) x.setAttribute('aria-pressed', x === b);
+  drawSP(); drawTop('sp-top', SPS.key, c => specShort(c, SPS.key === 'spec' ? c.type : SPS.key));
+});
+
+/* ---------- company sheet ---------- */
+function spark(c) {
+  const p = c.sp, lo = Math.min(...p), hi = Math.max(...p), W = 560, H = 70, pad = 5;
+  const X = i => pad + i * (W - 2 * pad) / (p.length - 1), Y = v => H - pad - (v - lo) * (H - 2 * pad) / ((hi - lo) || 1);
+  const pts = p.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Share price over the last year, ${sg(c.r12, 0)}"><polygon points="${pad},${H - pad} ${pts} ${W - pad},${H - pad}" fill="var(--wash)"/><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${X(p.length - 1)}" cy="${Y(p[p.length - 1])}" r="3.5" fill="var(--accent)"/></svg>`;
+}
+function auditHTML(c) {
+  return '<div class="audit">' + TESTS.map(t => {
+    const [v, g] = c.t[t.id];
+    const pill = c.t[t.id][3] === 'X' ? '<span class="pill g5">Sources disagree</span>' : g === null ? '<span class="pill gn">Not applicable</span>' : g === 1 ? '<span class="pill g1">Pass</span>' : g === 0 ? '<span class="pill g0">Fail</span>' : '<span class="pill g5">Partial</span>';
+    const val = g === null ? '' : t.val(v, g, c);
+    return `<div class="row${val.length > 40 ? ' long' : ''}"><span>${esc(t.name)}</span><span class="v">${esc(val)} ${pill}</span><span class="rule">${g === null ? '' : `<b>Based on ${esc(basisOf(c.t[t.id]))}.</b> `}${esc(t.rule)} <span class="num">(${t.ch})</span></span></div>`;
+  }).join('') + '</div>';
+}
+let lastFocus = null;
+function openSheet(sym, from) {
+  const c = BY[sym]; if (!c) return;
+  lastFocus = document.activeElement;
+  const t = tally(c), rk = risks(c);
+  const li = xs => '<ul>' + xs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+  const specFirst = from === 'sp';
+  const ltBlock = `<div><h3>Long-term case · rank ${c.rLT} of ${META.n}</h3>${li(ltWhy(c))}</div>`;
+  const spBlock = `<div><h3>Speculative case · strongest as <span class="tag ${c.type}">${TYPE[c.type]}</span></h3>${li(specWhy(c))}${rk.length ? `<p class="small" style="margin-top:6px"><b class="bad">Risks:</b> ${esc(rk.join('; '))}.</p>` : ''}
+    <div class="kv" style="margin-top:10px"><div><span class="label">Turnaround</span><b>${nf(c.T)}</b><span class="small muted">rank ${c.rT}</span></div><div><span class="label">Bargain</span><b>${nf(c.B)}</b><span class="small muted">rank ${c.rB}</span></div><div><span class="label">Momentum</span><b>${nf(c.M)}</b><span class="small muted">rank ${c.rM}</span></div><div><span class="label">Blend</span><b>${nf(c.spec)}</b><span class="small muted">rank ${c.rSpec}</span></div></div></div>`;
+  document.getElementById('sheet-root').innerHTML = `<div class="sheet-bg" data-close></div>
+  <aside class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.n)}" tabindex="-1">
+    <header><div><span class="label">${esc(c.sec)} · ${esc(c.ind)}</span><h2><span class="num">${esc(c.s)}</span> ${esc(c.n)}</h2></div><button class="x" data-close aria-label="Close">Close</button></header>
+    ${c.d ? `<p class="about">${esc(c.d)}</p>` : ''}
+    <div><div class="links"><a class="btn${specFirst ? ' ghost' : ''}" href="#co-lt-${hs(c)}">Long-term report</a><a class="btn${specFirst ? '' : ' ghost'}" href="#co-sp-${hs(c)}">Speculating report</a></div><span class="small muted">Opens a full report with Word and PDF downloads.</span></div>
+    <div class="links"><button class="chip" data-watch="${esc(c.s)}" aria-pressed="${!!WATCH[c.s]}">${watchLabel(c.s)}</button><button class="chip" data-cmp="${esc(c.s)}">Add to compare</button></div>
+    <div class="kv">
+      <div><span class="label">Price</span><b>${usd(c.price)}</b><span class="small muted">52-wk ${usd(c.lo)} – ${usd(c.hi)}</span></div>
+      <div><span class="label">Market value</span><b>${cap(c.mcap)}</b></div>
+      <div><span class="label">Earnings yield</span><b>${pc(c.ey)}</b><span class="small muted">${c.fin ? 'pre-tax profit ÷ market value' : 'operating profit ÷ enterprise value'}</span></div>
+      <div><span class="label">Return on capital</span><b>${pc(c.roc, 0)}</b><span class="small muted">${c.fin ? 'return on equity for financials' : 'Greenblatt measure'}</span></div>
+      <div><span class="label">Equity-bond value</span><b>${usd(c.eqbond)}</b><span class="small muted">pre-tax EPS ÷ ${pc(META.aaa, 2)}</span></div>
+      <div><span class="label">P/E</span><b>${nn(c.pe) ? nf(c.pe) : 'loss'}</b></div>
+    </div>
+    <div>${spark(c)}<span class="small muted">Share price over the last year: ${sg(c.r12, 0)}; three months ${sg(c.r3, 0)}; one month ${sg(c.r1m, 0)}.</span></div>
+    ${specFirst ? spBlock + ltBlock : ltBlock + spBlock}
+    ${divSheetHTML(c)}
+    <div><h3>Statement audit · ${t.p} pass, ${t.h} partial, ${t.f} fail of ${t.n} that apply</h3><p class="small muted">Tests use the last ${c.yrs} annual reports, to ${dlong(c.fy)}, from Yahoo Finance. ${esc(xcSummary(c))} Durability score ${nf(c.dur, 0)} of 100, pulled towards the middle because four years is a short record.${c.fcur !== 'AUD' ? ` ${esc(c.n)} reports in ${esc(c.fcur)}; its figures are converted to Australian dollars at ${nf(c.fx, 4)}.` : ''}${c.opfix ? ' Yahoo\'s operating-profit line does not add up with its own pre-tax profit for this company, so operating profit is rebuilt from pre-tax profit plus interest, less other income.' : ''}</p></div>
+    ${auditHTML(c)}
+    <div><h3>Check the source</h3><div class="links">${links(c).map(([t2, u]) => a(t2, u)).join('')}${a('Latest news', 'https://finance.yahoo.com/quote/' + c.s + '.AX/news/')}</div></div>
+  </aside>`;
+  document.querySelector('.sheet').focus();
+}
+function closeSheet() { document.getElementById('sheet-root').innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+document.getElementById('sheet-root').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.sheet')) closeSheet(); });
+
+/* ---------- market backdrop ---------- */
+const SRC = {
+  fred: ['Reserve Bank of Australia, table F3: corporate bond yields', 'https://www.rba.gov.au/statistics/tables/#interest-rates'],
+  tnx: ['Reserve Bank of Australia, table F2: government bond yields', 'https://www.rba.gov.au/statistics/tables/#interest-rates'],
+  gspc: ['Yahoo Finance, S&P/ASX 200 index', 'https://finance.yahoo.com/quote/%5EAXJO/'],
+  wiki: ['Wikipedia, S&P/ASX 200', 'https://en.wikipedia.org/wiki/S%26P/ASX_200'],
+  edgar: ['ASX company announcements', 'https://www.asx.com.au/markets/trade-our-cash-market/announcements'],
+  yf: ['Yahoo Finance', 'https://finance.yahoo.com/'],
+};
+const MKT_SRC = () => [SRC.tnx, SRC.fred, SRC.gspc, ...(BK.sources || []).filter(x => Array.isArray(x) && /^https:\/\//.test(x[1] || ''))];
+const mktLinks = sep => MKT_SRC().map(([t, u]) => a(t, u)).join(sep);
+const L = k => a(SRC[k][0], SRC[k][1]);
+function backdropHTML() {
+  const secs = [...META.sector].sort((x, y) => y.r12 - x.r12), mx = Math.max(...secs.map(s => Math.abs(s.r12)));
+  const beaten = CO.filter(c => c.dd >= 30).length;
+  return `<div class="prose"><h2>The market these picks sit in</h2>
+  <p class="lede">Both books tell you to compare a stock with what you could earn from bonds. That makes the level and direction of interest rates the main fact about today's landscape.</p></div>
+  <div class="cols">
+    <div><h3>Interest rates${RISING ? ' are high and still rising' : ''}</h3><p>The Australian Government 10-year bond yield was ${pc(META.teny, 2)} on ${dlong(META.teny_date)}. ${esc(BK.rates_sentence || '')} Greenblatt's rule is to demand at least 6% or the 10-year yield, whichever is higher, so the hurdle here is ${pc(META.hurdle, 0)}. A-rated Australian company bonds with about ten years to run yielded ${pc(META.aaa, 2)} at ${dlong(META.corp_date)}. Buffett's "equity bond" comparison uses top-rated (Aaa) corporate bonds; Australia has no such series, so this is the nearest stand-in.</p></div>
+    <div><h3>The index and the typical stock</h3><p>The S&amp;P/ASX 200 closed at ${SP.level} on ${SP.date}, ${SP.ytd >= 0 ? 'up' : 'down'} about ${pc(Math.abs(SP.ytd))} for ${SP.year}. The median company in this screen has moved ${sg(META.med_r12, 0)} in twelve months and sits ${pc(META.med_dd, 0)} below its 52-week high. ${beaten} companies are 30% or more below their highs; that group is where the turnaround list comes from. ${esc(BK.market_sentence || '')}</p></div>
+    <div><h3>What that does to the scores</h3><ul style="margin:0;padding-left:20px"><li>${META.beat} of ${META.n} companies offer a pre-tax return above ${pc(META.hurdle, 0)}; the median is ${pc(META.med_ptr)}.</li><li>${META.pe40} companies trade at 40 times earnings or more, the Buffett book's sell signal.</li><li>${META.loss} made a loss in their latest fiscal year.</li><li>${RISING ? 'Debt costs more to refinance now, so thin' : 'Thin'} interest cover cuts a turnaround score by 30% and the long-term debt tests carry real weight.</li></ul></div>
+  </div>
+  <p class="small muted">Market commentary as of ${dlong(BK.as_of)}. Sources: ${mktLinks(' · ')}</p>
+  <h3>Sector by sector, from this screen's own data</h3>
+  <div class="scroll"><table><thead><tr><th class="l">Sector</th><th>Companies</th><th class="l">Median 1-year price move</th><th>Median earnings yield</th><th>Median durability</th><th>Median drop from high</th></tr></thead><tbody>
+  ${secs.map(s => `<tr style="cursor:default"><td class="l">${esc(s.sec)}</td><td class="num">${s.n}</td><td class="l"><span class="num" style="display:inline-block;width:52px">${sg(s.r12, 0)}</span><span class="secbar ${s.r12 < 0 ? 'neg' : ''}" style="width:${Math.round(Math.abs(s.r12) / mx * 120)}px"></span></td><td class="num">${pc(s.ey)}</td><td class="num">${nf(s.dur, 0)}</td><td class="num">${pc(s.dd, 0)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="small muted">Sector medians are equal-weighted across the companies screened, so they differ from index sector returns, which are weighted by size. ${esc(BK.sector_sentence || '')}</p>`;
+}
+
+/* ---------- method ---------- */
+function xcMethod() {
+  const x = META.xc, u = META.unranked || [], tot = k => x[k].a + x[k].c + x[k].d + x[k].n;
+  return `<h3>The cross-check against the ASX's own figures</h3>
+  <div class="cols">
+   <div><h3>What it is</h3><p>The ASX publishes key figures for every listed company on its own website, supplied by a different data company from the one behind Yahoo Finance. For each company this page compares the two, figure by figure, in the company's reporting currency: four years of revenue and net income, shares on issue and market value.</p><p>"Agrees" means within 1.5%. "Close" means within 10% for revenue or 5% for net income, which usually comes from a difference of definition, such as whether other income is counted as revenue. Anything wider is a disagreement.</p></div>
+   <div><h3>What it found</h3><ul style="margin:0;padding-left:20px"><li><b>Net income:</b> ${x.ni.a} of ${tot('ni')} company-years agree, ${x.ni.c} are close, ${x.ni.d} differ and ${x.ni.n} have no ASX figure.</li><li><b>Revenue:</b> ${x.rev.a} of ${tot('rev')} agree, ${x.rev.c} are close, ${x.rev.d} differ and ${x.rev.n} have no ASX figure.</li><li><b>Shares on issue and market value:</b> agree for all ${META.n} ranked companies.</li></ul></div>
+   <div><h3>What happens when they disagree</h3><ul style="margin:0;padding-left:20px"><li>If an earlier year differs, the tests that need that figure count as a neutral half mark and show "Sources disagree". That applies to ${x.dropped} companies.</li><li>If the latest results, the share count, the market value or the currency differ, there is no way to tell from here which source is right, so the company is not ranked.</li>${u.length ? `<li><b>Not ranked (${u.length}):</b> ${u.map(v => esc(v[1]) + ' (' + esc(v[0]) + '): ' + esc(v[2].join(', '))).join('; ')}.</li>` : ''}</ul></div>
+  </div>`;
+}
+function methodHTML() {
+  return `<div class="prose"><h2>How the scores are built</h2>
+  <p class="lede">Every number comes from each company's own filed statements and its share price. Nothing is estimated except where the page says so, and nothing here is a forecast.</p></div>
+  <div class="cols">
+   <div><h3>Long-term score</h3><p><b>Durability, 65%.</b> The Buffett book walks down the income statement, balance sheet and cash flow statement and gives a rule of thumb for each line. Fifteen of those are tested here over the last four fiscal years. A pass scores 1, a partial 0.5 and a fail 0; the earnings trend counts double because the book stresses consistency above all.</p><p><b>Price, 35%.</b> Greenblatt ranks companies by earnings yield: operating profit for the latest fiscal year divided by enterprise value (market value plus debt, less cash). The score is the company's percentile in the index. Credit is halved at a P/E of 40 or more.</p><p>Each company also shows its pre-tax return against the ${pc(META.hurdle, 0)} hurdle and its Greenblatt rank, which adds the earnings-yield rank to the return-on-capital rank the way his value-weighted index does.</p></div>
+   <div><h3>Speculating scores</h3><p><b>Turnaround.</b> A turnaround needs two things at once: a share price well below its 52-week high (10–45% down, with less credit if the share is still up on the year) and profits below normal (latest-year profit under its four-year peak, or operating margin under its own history). That core is then scaled by three supports worth 20% each on a 40% base: a good past record, interest cover, and signs of repair such as rising revenue, rising operating profit, falling debt or one-off charges. Interest cover under 1.5 times cuts the score by 30%.</p><p><b>Bargain.</b> 60% earnings-yield percentile, 25% price drop, 15% return-on-capital percentile. This is Greenblatt's point that the cheapest stocks are the ones with low expectations.</p><p><b>Momentum.</b> One-year and six-month price strength plus revenue and operating-profit growth. Neither book supports this; it is included because a mix was asked for.</p></div>
+   <div><h3>Limits worth knowing</h3><ul style="margin:0;padding-left:20px"><li><b>Four years.</b> The Buffett book asks for ten years of history. Free data for Australian companies gives four. Every durability score is pulled towards 50 to allow for that (it counts for 60% of its distance from the middle).</li><li><b>Partly cross-checked.</b> Revenue, net income, share counts and market values are checked against the ASX's own figures. Gross profit, overheads, depreciation, interest, debt, equity and capital spending rest on Yahoo Finance alone.</li><li><b>No half-year figures.</b> Yahoo carries only annual statements for ASX companies, so "latest" means the last full fiscal year, which can be more than a year old, and growth compares one fiscal year with the one before.</li><li><b>Currency.</b> ${META.nfx} companies report in another currency (${esc(META.fxn.join(', '))}). Their statements are converted to Australian dollars at the exchange rate on ${dlong(META.sp.date)}, so their price measures move with the currency.</li><li><b>Operating profit.</b> For ${META.opfix} companies Yahoo's operating-profit line does not add up with its own pre-tax profit. For those, operating profit is rebuilt as pre-tax profit plus interest expense, less interest and other income, and the company's sheet says so.</li><li>Australia has no Aaa corporate bond series, so the equity-bond value uses A-rated company bonds from the Reserve Bank.</li><li>Banks, insurers and other financials skip the margin and debt tests, as the book says they should. With fewer tests their durability score is pulled towards 50.</li><li>Where the book gives no number, I chose a cut-off and marked it "mine" in the audit.</li><li>Greenblatt's own conclusion is that most people should hold a value-weighted index fund instead of picking stocks. This page borrows his measures for something he calls hard.</li>${META.nodata.length ? `<li>${esc(META.nodata.join(', '))} had too little data to score.</li>` : ''}<li>Check the company's own annual report before relying on any single number. Each company's sheet links to its ASX announcements.</li><li>The page is refreshed every Saturday: prices, statements, the cross-check against the ASX, dividends, the fund list, headlines and the market notes. The Track record tab follows each week's top-ranked companies from then on.</li><li>The owner's watchlist and notes are saved with the page and are not shown to anyone else. Someone who opens a shared link gets their own list, kept in their browser. The comparison you last built is remembered on the device you used.</li><li>For people signed in to Claude, each company report adds a commentary that Claude writes when the report opens. Claude sees only the figures on this page, not the filings or the news, so treat it as a reading of the numbers and nothing more.</li></ul></div>
+  </div>
+  ${xcMethod()}
+  ${incomeMethod()}
+  <h3>The fifteen statement tests</h3>
+  <div class="scroll"><table><thead><tr><th class="l">Test</th><th class="l">Rule applied</th><th class="l">Book</th></tr></thead><tbody>${TESTS.map(t => `<tr style="cursor:default"><td class="l" style="white-space:normal;min-width:180px">${esc(t.name)}</td><td class="l" style="white-space:normal;min-width:260px">${esc(t.rule)}</td><td class="l num">${t.ch}</td></tr>`).join('')}</tbody></table></div>
+  <h3>Sources</h3>
+  <ul style="margin:0;padding-left:20px"><li>Mary Buffett and David Clark, <i>Warren Buffett and the Interpretation of Financial Statements</i> (2008). Chapter numbers are shown beside each test.</li><li>Joel Greenblatt, <i>The Big Secret for the Small Investor</i> (2011): the 6% hurdle (ch. 4), earnings yield and return on capital, and the value-weighted index (ch. 7–8).</li><li>Company list: ${L('wiki')}. Statements, share prices, company descriptions and headlines: ${L('yf')}. Each company's sheet links to its own announcements at ${L('edgar')}.</li><li>Market data: ${mktLinks(' · ')}</li></ul>`;
+}
+
+/* ---------- written report ---------- */
+function reportBody() {
+  const top = (k, n) => [...CO].sort((x, y) => y[k] - x[k]).slice(0, n);
+  const src = c => links(c).map(([t, u]) => a(t, u)).join(' · ');
+  const ltItem = (c, i) => { const t = tally(c); return `<h3>${i + 1}. ${esc(c.n)} (${esc(c.s)}) · score ${nf(c.lt)}</h3><p>${esc(c.d)}</p><p>${esc(c.sec)}. Price ${usd(c.price)}, market value ${cap(c.mcap)}. Durability ${nf(c.dur, 0)} of 100 (${t.p} pass, ${t.h} partial, ${t.f} fail of ${t.n} tests). Earnings yield ${pc(c.ey)}, P/E ${nn(c.pe) ? nf(c.pe) : 'n/a'}, Greenblatt rank ${nn(c.gbr) ? c.gbr : 'n/a'}.</p><ul>${ltWhy(c).map(x => `<li>${esc(x)}</li>`).join('')}</ul><p>Sources: ${src(c)}</p>`; };
+  const spItem = (k) => (c, i) => { const rk = risks(c); return `<h3>${i + 1}. ${esc(c.n)} (${esc(c.s)}) · ${TYPE[k].toLowerCase()} score ${nf(c[k])}</h3><p>${esc(c.d)}</p><p>${esc(c.sec)}. Price ${usd(c.price)}, market value ${cap(c.mcap)}. One-year price move ${sg(c.r12, 0)}.</p><ul>${specWhy(c).map(x => `<li>${esc(x)}</li>`).join('')}${rk.length ? `<li><b>Risks:</b> ${esc(rk.join('; '))}.</li>` : ''}</ul><p>Sources: ${src(c)}</p>`; };
+  const sumRow = (c, i, k) => `<tr><td>${i + 1}</td><td>${esc(c.s)}</td><td>${esc(c.n)}</td><td>${nf(c[k])}</td><td>${pc(c.ey)}</td><td>${pc(c.dd, 0)}</td><td>${sg(c.r12, 0)}</td></tr>`;
+  const sumTable = (rows, k, label) => `<div class="rt"><table><thead><tr><th>#</th><th>Ticker</th><th>Company</th><th>${label}</th><th>Earnings yield</th><th>Off 52-wk high</th><th>1-year price</th></tr></thead><tbody>${rows.map((c, i) => sumRow(c, i, k)).join('')}</tbody></table></div>`;
+  const lt = top('lt', 15), tt = top('T', 10), bb = top('B', 5), mm = top('M', 5);
+  return `<h1>Two-Book Stock Picker, ASX 200: written report</h1>
+  <p><b>S&amp;P/ASX 200 snapshot, prices to ${dlong(META.px_date)}; ${META.n} companies screened.</b></p>
+  <p>This report ranks S&amp;P/ASX 200 companies using rules taken from Mary Buffett and David Clark's <i>Warren Buffett and the Interpretation of Financial Statements</i> and Joel Greenblatt's <i>The Big Secret for the Small Investor</i>. It is a rules-based screen for your own research. It is not personal financial advice, it does not know your circumstances, and it was not written by a licensed adviser. Prices are in Australian dollars.</p>
+  <h2>1. The market backdrop</h2>
+  <ul><li>The Australian Government 10-year bond yield was ${pc(META.teny, 2)} on ${dlong(META.teny_date)}. ${esc(BK.rates_sentence || '')}</li>
+  <li>Greenblatt's rule is to demand at least 6% a year, or the 10-year yield if that is higher. The hurdle used here is ${pc(META.hurdle, 0)}. ${META.beat} of ${META.n} companies offer a pre-tax return above it; the median is ${pc(META.med_ptr)}.</li>
+  <li>A-rated Australian company bonds yield ${pc(META.aaa, 2)}. That stands in for the top-rated bond yield in Buffett's "equity bond" value: pre-tax earnings per share divided by the bond yield.</li>
+  <li>The S&amp;P/ASX 200 closed at ${SP.level} on ${SP.date}, ${SP.ytd >= 0 ? 'up' : 'down'} about ${pc(Math.abs(SP.ytd))} for ${SP.year}, and the median company screened has moved ${sg(META.med_r12, 0)} in twelve months. ${CO.filter(c => c.dd >= 30).length} companies sit 30% or more below their 52-week highs. ${esc(BK.market_sentence || '')}</li>
+  <li>${RISING ? 'With borrowing costs rising, debt matters more than usual. ' : ''}The long-term tests penalise heavy debt and the turnaround score is cut for thin interest cover.</li></ul>
+  <p>Market sources: ${mktLinks('; ')}.</p>
+  <h2>2. How the screen works</h2>
+  <p><b>Long-term score.</b> 65% durability: up to fifteen financial-statement tests from the Buffett book, over the last four fiscal years, from Yahoo Finance. 35% price: Greenblatt's earnings yield (operating profit divided by enterprise value), ranked against the index, with the credit halved at a P/E of 40 or more.</p>
+  <p><b>Speculating scores.</b> Turnaround needs both a share price well below its high and profits below their own history, and scores higher with a good past record, interest cover and signs of repair. Bargain is mostly earnings yield. Momentum is price strength and growth, and is outside both books.</p>
+  <p><b>Limits.</b> Four years of history, not the ten the Buffett book asks for, so durability scores are pulled towards the middle. Revenue, net income, share counts and market values are cross-checked against the ASX's own figures; ${(META.unranked || []).length} companies where the two sources disagree on the latest results or the size of the company are left out. The other statement lines rest on Yahoo Finance alone. Only annual statements are available. Financial companies skip several tests. Some cut-offs are my own where the book gives none. Greenblatt himself concludes that most people should own a value-weighted index fund instead of picking stocks.</p>
+  <h2>3. Long-term: the top 15</h2>${sumTable(lt, 'lt', 'Score')}${lt.map(ltItem).join('')}
+  <h2>4. Speculating: the top 10 turnarounds</h2><p>These are the highest-risk part of the screen. A turnaround can keep falling, and several of these companies are losing money.</p>${sumTable(tt, 'T', 'Turnaround score')}${tt.map(spItem('T')).join('')}
+  <h2>5. Speculating: the top 5 bargains</h2>${sumTable(bb, 'B', 'Bargain score')}${bb.map(spItem('B')).join('')}
+  <h2>6. Speculating: the top 5 on momentum</h2><p>Momentum is not supported by either book.</p>${sumTable(mm, 'M', 'Momentum score')}${mm.map(spItem('M')).join('')}
+  ${divReportHTML(7)}
+  <h2>8. Sources</h2>
+  <ul><li>Mary Buffett and David Clark, <i>Warren Buffett and the Interpretation of Financial Statements</i> (Scribner, 2008). Tests used: ${TESTS.map(t => esc(t.name.toLowerCase()) + ' (' + t.ch + ')').join('; ')}.</li>
+  <li>Joel Greenblatt, <i>The Big Secret for the Small Investor</i> (Crown Business, 2011): the 6% hurdle, earnings yield, return on capital and the value-weighted index.</li>
+  <li>Company list: ${L('wiki')}.</li><li>Statements and prices: ${L('yf')}. Pulled ${dlong(META.built)}. Each company above links to its ASX announcements.</li>
+  <li>Market data: ${mktLinks('; ')}.</li></ul>
+  <p><i>Scores describe past results and today's price. They do not predict returns. Check the filings and consider speaking to a licensed adviser before investing.</i></p>`;
+}
+function reportDoc() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASX 200 Stock Picker report, ${dlong(META.px_date)}</title><style>body{font:16px/1.55 Georgia,"Times New Roman",serif;color:#14201b;background:#fff;max-width:820px;margin:0 auto;padding:32px 20px 60px}h1{font-size:28px;line-height:1.2}h2{font-size:21px;margin-top:36px;padding-top:14px;border-top:2px solid #14201b}h3{font-size:17px;margin:26px 0 6px}p,li{margin:6px 0}a{color:#1d4f8c}table{border-collapse:collapse;width:100%;font:13.5px/1.4 -apple-system,"Segoe UI",Arial,sans-serif;margin:12px 0}th,td{border-bottom:1px solid #d5ddd8;padding:6px 8px;text-align:right}th:nth-child(-n+3),td:nth-child(-n+3){text-align:left}th{background:#e6ece8}.rt{overflow-x:auto}@media print{a{color:inherit}}</style></head><body>${reportBody()}</body></html>`;
+}
+window.reportDoc = reportDoc;
+
+/* ---------- tabs ---------- */
+const VIEWS = ['long-term', 'speculating', 'dividends', 'funds', 'track', 'watchlist', 'compare', 'changes', 'backdrop', 'method', 'report'];
+const built = {};
+function show() {
+  const h = location.hash.replace('#', ''), co = coFromHash(h), v = co ? 'company' : VIEWS.includes(h) ? h : 'long-term';
+  for (const x of [...VIEWS, 'company']) document.getElementById('v-' + x).hidden = x !== v;
+  for (const l of document.querySelectorAll('#tabs a')) { if (l.getAttribute('href') === '#' + v) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current'); }
+  if (!built[v]) { built[v] = 1;
+    if (v === 'backdrop') document.getElementById('backdrop').innerHTML = backdropHTML();
+    if (v === 'method') document.getElementById('method').innerHTML = methodHTML();
+    if (v === 'report') document.getElementById('report').innerHTML = reportBody();
+    if (v === 'changes') document.getElementById('changes').innerHTML = changesHTML();
+    if (v === 'dividends') { document.getElementById('dividends').innerHTML = dividendsHTML(); if (document.getElementById('dv-table')) wireDV(); }
+  }
+  if (v === 'funds') showFunds();
+  if (v === 'track') showTrack();
+  if (v === 'watchlist') drawWatch();
+  if (v === 'compare') drawCompare();
+  document.querySelector('.wrap').classList.toggle('in-report', !!co);
+  document.getElementById('sheet-root').innerHTML = '';
+  if (co) { document.getElementById('sheet-root').innerHTML = ''; openCompanyReport(co.c, co.type); window.scrollTo(0, 0); }
+  else leaveCompanyReport();
+}
+window.addEventListener('hashchange', show);
+drawLT(); drawSP(); drawTop('lt-top', 'lt', ltShort); drawTop('sp-top', 'spec', c => specShort(c, c.type));
+
+/* ---------- downloads ---------- */
+const DLP = (async () => { try { return await (window.claude && window.claude.use ? window.claude.use('downloads') : null); } catch (e) { return null; } })();
+show();
+DLP.then(dl => {
+  const btn = document.getElementById('dlbtn'), msg = document.getElementById('dlmsg');
+  if (!dl) { msg.innerHTML = 'Downloads are not available in this view. <a href="#report">Read the report here</a>.'; return; }
+  for (const id of ['dlbtn', 'rb-docx', 'rb-pdf']) document.getElementById(id).hidden = false;
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; msg.textContent = 'Preparing report…';
+    try { await dl.save({filename: 'asx-200-stock-picker-report-' + META.px_date + '.html', data: reportDoc()}); msg.textContent = 'Report saved. Open it in any browser; it prints cleanly to PDF.'; }
+    catch (e) { const code = e && e.code; msg.textContent = code === 'declined' ? 'Download cancelled.' : code === 'rate_limited' ? 'A download prompt is already open. Try again in a moment.' : 'The download did not go through here. The Written report tab has the same content.'; }
+    btn.disabled = false;
+  });
+});
+initExtras();
+document.getElementById('rb-docx').addEventListener('click', () => downloadCompany('docx'));
+document.getElementById('rb-pdf').addEventListener('click', () => downloadCompany('pdf'));
+document.getElementById('co-report').addEventListener('click', e => {
+  const b = e.target.closest('[data-ai]'); if (!b || !RS) return;
+  if (b.dataset.ai === 'stop') stopAI(); else runAI(RS.c, RS.type, true);
+});
+</script>
+
+</body></html>
