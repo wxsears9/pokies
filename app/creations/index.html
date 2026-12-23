@@ -57,7 +57,7 @@ a.tile:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
 </div>
 <main id="main"></main>
 <div class="foot">
- <p><b>Going offline (planes):</b> install Pokies and Học Tiếng Việt before you leave. On iPhone, open each in Safari and choose Share → Add to Home Screen. On Mac, use Safari → File → Add to Dock. Open each one once while you're still online. In Học Tiếng Việt, also go to Settings → Offline and download the dictionary and translator. The Claude pages (Blackjack Coach, Pilates, the stock pickers and the visa model) need internet because they're served from claude.ai.</p>
+ <p><b>Going offline (planes):</b> install Pokies and Học Tiếng Việt before you leave. On iPhone, open each in Safari and choose Share → Add to Home Screen. On Mac, use Safari → File → Add to Dock. Open each one once while you're still online. In Học Tiếng Việt, also go to Settings → Offline and download the dictionary and translator. The stock pickers and task hub are saved inside this app, so they open offline too. Blackjack Coach, Pilates and the visa model still need internet for now.</p>
  <p>Last updated 18 Dec 2026.</p>
 </div>
 </div>
@@ -79,8 +79,8 @@ const APPS=[
  {g:'Games',k:'bj',bg:'linear-gradient(160deg,#13704f,#073528)',n:'Blackjack Coach',d:'Blackjack and poker with a strategy coach, drills, counting trainer, simulator and multiplayer.',u:'https://claude.ai/artifact/RG38Ueyg8QXFU5PBgP2HSC',s:'on',st:'Needs internet (Claude page)'},
  {g:'Learning and health',k:'lv',bg:'linear-gradient(160deg,#da251d,#8f120c)',n:'Học Tiếng Việt',d:'Learn Vietnamese: lessons, flashcards, tones, conversations and an offline dictionary.',u:'https://wxsears9.github.io/learn-vietnamese/',s:'off',st:'Works offline once installed (download the dictionary in Settings)'},
  {g:'Learning and health',k:'pil',bg:'linear-gradient(160deg,#c06c9a,#6d2d58)',n:'Pilates Muscle Map',d:'Tap muscles on front and back figures to see what they do, teaching cues and exercises. English and Vietnamese.',u:'https://claude.ai/artifact/VNBfpkA5uzb5ZUx7rVAwJM',s:'on',st:'Needs internet (Claude page)'},
- {g:'Money and planning',k:'stk',bg:'linear-gradient(160deg,#2563eb,#1e3a8a)',n:'Two-Book Stock Picker',d:'Two ranked lists of stocks, long-term and speculating, with a line-by-line check of each company.',u:'https://claude.ai/artifact/GQNWbgW3LYiddzWjpSJsLh',s:'on',st:'Needs internet (Claude page)'},
- {g:'Money and planning',k:'asx',bg:'linear-gradient(160deg,#0f766e,#134e4a)',n:'ASX 200 Stock Picker',d:'Ranks companies in the ASX 200.',u:'https://claude.ai/artifact/G2soyDVxqZwZAgQwQmtesh',s:'on',st:'Needs internet (Claude page)'},
+ {g:'Money and planning',k:'stk',bg:'linear-gradient(160deg,#2563eb,#1e3a8a)',n:'Two-Book Stock Picker',d:'Two ranked lists of stocks, long-term and speculating, with a line-by-line check of each company.',u:'stocks/sp500/',s:'off',st:'Works offline. Prices and news as saved in the picker'},
+ {g:'Money and planning',k:'asx',bg:'linear-gradient(160deg,#0f766e,#134e4a)',n:'ASX 200 Stock Picker',d:'Ranks companies in the ASX 200.',u:'stocks/asx/',s:'off',st:'Works offline. Prices and news as saved in the picker'},
  {g:'Money and planning',k:'visa',bg:'linear-gradient(160deg,#1d6b45,#0d3a24)',n:"Minh's visa pathways",d:'Spreadsheet comparing the cost and time of each visa pathway.',u:'https://claude.ai/artifact/KirRYhn7KfwKX6thQ89uqx',s:'on',st:'Needs internet (Claude sheet)'},
  {g:'Tools',k:'pdf',bg:'linear-gradient(160deg,#ef4444,#991b1b)',n:'PDF Studio',d:'Your offline Mac PDF editor: tabs, windows, scanning, text editing. Version 1.5.',s:'mac',st:'Open it from Applications on your Mac (works offline)'},
  {g:'Tools',k:'hub',bg:'#ffd84a',n:'Task hub',d:'Open to-dos and notes from your projects, with ticks and notes saved on your device.',u:'tasks.html',s:'off',st:'Works offline, ticks and notes saved on this device'}
